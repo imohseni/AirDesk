@@ -25,6 +25,8 @@ The compact build bundles the English .NET resources and runtime into the execut
 
 The default requests HEVC up to 4K and 60 fps. The sender chooses the actual resolution and frame rate. Select 1080p at 60 or 30 fps if the network or PC cannot sustain the default. The video renderer uses Direct3D 11 for display scaling. A wired PC connection or a strong 5 GHz Wi-Fi connection can help reduce stutter.
 
+Choose Windows Audio, DirectSound or automatic audio output before starting the receiver. If AirPlay connects without negotiating a media stream, the activity log shows a diagnostic hint. For Documents playback, try connecting through Control Center → Screen Mirroring before playing the video. Direct playback depends on the sender's protocol.
+
 During direct HLS playback, Space or the media Play/Pause key toggles playback. Left and Right seek by ten seconds when the stream is seekable. The AirDesk or video window must be focused. Screen Mirroring playback remains controlled on the phone.
 
 UxPlay also supports direct HLS playback from the YouTube iOS app. This requires internet access on the PC. Other apps may support screen mirroring while restricting direct video playback or protected content. DRM-protected services may block mirroring. Guest network isolation can prevent discovery.

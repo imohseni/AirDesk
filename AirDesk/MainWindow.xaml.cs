@@ -36,15 +36,22 @@ public partial class MainWindow : Window
     private int fingerprintGeneration, missedFingerprints;
     private readonly System.Windows.Threading.DispatcherTimer metadataGrace = new() { Interval = TimeSpan.FromSeconds(8) };
     private readonly System.Windows.Threading.DispatcherTimer metadataFallback = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly System.Windows.Threading.DispatcherTimer negotiationWatch = new() { Interval = TimeSpan.FromSeconds(10) };
+    private bool mediaNegotiated;
     private long lastAudioStamp, endStamp;
     private long lastPlaybackLog;
     private double lastLoggedPosition;
     private bool readingMetadata;
     private string logTitle = "", logArtist = "", logAlbum = "", logGenre = "";
     private static string SettingsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AirDesk", "settings.json");
-    private record Settings(string Name, bool Pin, bool AutoFullscreen = true, int Quality = 0);
+    private record Settings(string Name, bool Pin, bool AutoFullscreen = true, int Quality = 0, int AudioOutput = 0);
     public MainWindow() {
         InitializeComponent();
+        negotiationWatch.Tick += (_, _) => {
+            negotiationWatch.Stop();
+            if (receiver != null && !mediaNegotiated)
+                Log("AirPlay connected but no media stream was negotiated. For Documents, try Control Center → Screen Mirroring → AirDesk, then play the video.");
+        };
         metadataGrace.Tick += (_, _) => FinishMetadataGrace();
         metadataFallback.Tick += (_, _) => FinishMetadataFallback();
         positionWatch.Tick += (_, _) => {
@@ -55,7 +62,7 @@ public partial class MainWindow : Window
         try {
             if (File.Exists(SettingsFile)) {
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsFile));
-                if (s != null) { NameBox.Text = s.Name; PinCheck.IsChecked = s.Pin; AutoFullscreenCheck.IsChecked = s.AutoFullscreen; QualityBox.SelectedIndex = s.Quality is >= 0 and <= 2 ? s.Quality : 0; }
+                if (s != null) { NameBox.Text = s.Name; PinCheck.IsChecked = s.Pin; AutoFullscreenCheck.IsChecked = s.AutoFullscreen; QualityBox.SelectedIndex = s.Quality is >= 0 and <= 2 ? s.Quality : 0; AudioOutputBox.SelectedIndex = s.AudioOutput is >= 0 and <= 2 ? s.AudioOutput : 0; }
             }
         } catch (Exception ex) { Log(ex.Message); }
         Log("Ready. Start the receiver to advertise on your local network.");
@@ -76,11 +83,13 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl)) { MessageBox.Show("Enter a valid receiver name."); return; }
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-            File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new Settings(name, PinCheck.IsChecked == true, AutoFullscreenCheck.IsChecked == true, QualityBox.SelectedIndex)));
-            var info = new ProcessStartInfo(engine) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(engine)! };
+            File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new Settings(name, PinCheck.IsChecked == true, AutoFullscreenCheck.IsChecked == true, QualityBox.SelectedIndex, AudioOutputBox.SelectedIndex)));
+            var info = new ProcessStartInfo(engine) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(engine)! };
             info.Environment["AIRDESK_PLAYER_CONTROL"] = "1";
             info.Environment["AIRDESK_HOST_WINDOW"] = "1";
             info.Environment["AIRDESK_LYRICS_EVENTS"] = "1";
+            info.Environment["AIRDESK_DIAGNOSTICS"] = "1";
+            info.Environment["AIRDESK_AUDIO_DIAGNOSTICS"] = "1";
             info.Environment["AIRDESK_VISUALIZER"] = "1";
             info.Environment["AIRDESK_FINGERPRINT"] = "1";
             info.Environment["AIRDESK_CLIPS"] = "1";
@@ -90,6 +99,8 @@ public partial class MainWindow : Window
             else { info.ArgumentList.Add("-s"); info.ArgumentList.Add("1920x1080@60"); }
             info.ArgumentList.Add("-fps"); info.ArgumentList.Add(QualityBox.SelectedIndex == 2 ? "30" : "60");
             info.ArgumentList.Add("-hls");
+            string audioSink = AudioOutputBox.SelectedIndex switch { 1 => "directsoundsink", 2 => "autoaudiosink", _ => "wasapisink" };
+            info.ArgumentList.Add("-as"); info.ArgumentList.Add(audioSink);
             info.ArgumentList.Add("-vs"); info.ArgumentList.Add("d3d11videosink");
             if (PinCheck.IsChecked == true) info.ArgumentList.Add("-pin");
             if (AutoFullscreenCheck.IsChecked == true) {
@@ -102,13 +113,21 @@ public partial class MainWindow : Window
                     if (a.Data == "AIRDESK_WINDOW_CLOSED") { StopReceiver(); Log("Video window closed. Receiver stopped."); }
                     else if (a.Data.StartsWith("AIRDESK_PLAYER ") && int.TryParse(a.Data.Substring(15), out var state)) SetPlayerState(state);
                     else if (HandleLyricsEvent(a.Data)) { }
-                      else { HandleMetadataLog(a.Data); Log(a.Data); }
+                    else {
+                        if (a.Data.StartsWith("AirDesk setup: session", StringComparison.Ordinal)) {
+                            mediaNegotiated = false; negotiationWatch.Stop();
+                        } else if (a.Data.StartsWith("AirDesk setup: stream=audio", StringComparison.Ordinal) ||
+                                   a.Data.StartsWith("AirDesk setup: stream=video", StringComparison.Ordinal)) {
+                            mediaNegotiated = true; negotiationWatch.Stop();
+                        }
+                        HandleMetadataLog(a.Data); Log(a.Data);
+                    }
                 });
             };
             p.ErrorDataReceived += (_, a) => { if (a.Data != null) Dispatcher.BeginInvoke(() => Log(a.Data)); };
             p.Exited += (_, _) => Dispatcher.BeginInvoke(() => { if (receiver == p) { receiver = null; SetRunning(false); Log("Receiver exited."); } p.Dispose(); });
             if (!p.Start()) throw new InvalidOperationException("Could not start receiver.");
-            receiver = p; p.StandardInput.AutoFlush = true; p.BeginOutputReadLine(); p.BeginErrorReadLine(); SetRunning(true); Log("Receiver started as " + name);
+            receiver = p; p.StandardInput.AutoFlush = true; p.BeginOutputReadLine(); p.BeginErrorReadLine(); SetRunning(true); Log("Receiver started as " + name); Log("Audio output: " + audioSink);
         } catch (Exception ex) { Log(ex.Message); MessageBox.Show(ex.Message, "Receiver error"); }
     }
     internal static void ConfigureMediaEnvironment(ProcessStartInfo info, string engine) {
@@ -140,9 +159,9 @@ public partial class MainWindow : Window
         StatusText.Text = running ? "Receiver running" : "Receiver stopped";
         StatusDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(running ? "#63DDCA" : "#8296A9"));
         StartButton.Content = running ? "Stop receiver" : "Start receiver";
-        NameBox.IsEnabled = PinCheck.IsEnabled = AutoFullscreenCheck.IsEnabled = QualityBox.IsEnabled = !running;
+        NameBox.IsEnabled = PinCheck.IsEnabled = AutoFullscreenCheck.IsEnabled = QualityBox.IsEnabled = AudioOutputBox.IsEnabled = !running;
         if (!running) SetPlayerState(0);
-        if (!running) { metadataGrace.Stop(); metadataFallback.Stop(); readingMetadata = false; ClearLyricsSession(); }
+        if (!running) { negotiationWatch.Stop(); mediaNegotiated = false; metadataGrace.Stop(); metadataFallback.Stop(); readingMetadata = false; ClearLyricsSession(); }
     }
     private void ClearLyricsSession() {
         dacpSession?.Cancel(); dacpSession = null; dacpActive = false; dacpIdentity = null; positionWatch.Stop();
@@ -218,6 +237,22 @@ public partial class MainWindow : Window
     private bool HandleLyricsEvent(string line) {
         if (!line.StartsWith("AIRDESK_", StringComparison.Ordinal)) return false;
         try {
+            if (line.StartsWith("AIRDESK_REQUEST ", StringComparison.Ordinal)) {
+                Log("AirPlay request: " + line[16..]); return true;
+            }
+            if (line.StartsWith("AIRDESK_STAGE ", StringComparison.Ordinal)) {
+                if (AirPlayStage.TryParse(line, out var stage)) {
+                    Log($"AirPlay negotiation: {stage.Method} {stage.Route} → {stage.Status}");
+                    if (stage.Method == "RECORD" && stage.Status == 200 && !mediaNegotiated) {
+                        negotiationWatch.Stop(); negotiationWatch.Start();
+                    } else if (stage.Method == "POST" && stage.Route == "/play" && stage.Status == 200) {
+                        mediaNegotiated = true; negotiationWatch.Stop();
+                    } else if (stage.Method == "TEARDOWN") {
+                        mediaNegotiated = false; negotiationWatch.Stop();
+                    }
+                }
+                return true;
+            }
             if (line.StartsWith("AIRDESK_DACP ", StringComparison.Ordinal)) {
                 var session = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (session.Length == 4 && IPAddress.TryParse(session[1], out var peer)) StartDacp(peer, session[2], session[3]);
@@ -315,9 +350,19 @@ public partial class MainWindow : Window
             if (receiver == null) { RecognitionStatus("Start the receiver and play audio first."); return; }
             string token = recognitionToken.Length == 0 ? "test" : recognitionToken;
             if (latestClip != null && Stopwatch.GetElapsedTime(clipStamp).TotalSeconds < 20)
-                _ = RecognizeAsync(latestClip, clipStamp, token);
-            else { pendingToken = token; pendingStamp = Stopwatch.GetTimestamp(); RecognitionStatus("Collecting a 12-second sample…"); }
+                _ = RecognizeAsync(latestClip, clipStamp, token, requested: true);
+            else {
+                pendingToken = token; pendingStamp = Stopwatch.GetTimestamp();
+                RecognitionStatus("Waiting for a 12-second audio sample. Keep the phone playing.");
+                _ = WaitForRecognitionClipAsync(pendingStamp);
+            }
         } else RecognitionStatus(automaticRecognition ? "Automatic identification enabled for this session." : "Online audio identification is off.");
+    }
+    private async Task WaitForRecognitionClipAsync(long stamp) {
+        await Task.Delay(TimeSpan.FromSeconds(35));
+        if (pendingToken == null || pendingStamp != stamp) return;
+        pendingToken = null;
+        RecognitionStatus("No complete audio sample received. Check that AirPlay audio is playing and try Identify again.");
     }
     private void RecognitionStatus(string status) => lyricsWindow?.SetRecognitionStatus(status);
     private void ReceiveClip(byte[] clip) {
@@ -325,7 +370,7 @@ public partial class MainWindow : Window
         latestClip = clip; clipStamp = Stopwatch.GetTimestamp();
         if (pendingToken != null) {
             string token = pendingToken; pendingToken = null;
-            if (Stopwatch.GetElapsedTime(pendingStamp).TotalSeconds < 35) { _ = RecognizeAsync(clip, clipStamp, token); return; }
+            if (Stopwatch.GetElapsedTime(pendingStamp).TotalSeconds < 35) { _ = RecognizeAsync(clip, clipStamp, token, requested: true); return; }
         }
         if (automaticRecognition && recognitionToken.Length > 0 && (lyricsTrack == null || recognizedTrack) &&
             automaticRequests < 10 && !recognitionBusy &&
@@ -333,7 +378,7 @@ public partial class MainWindow : Window
             automaticRequests++; _ = RecognizeAsync(clip, clipStamp, recognitionToken);
         }
     }
-    private async Task RecognizeAsync(byte[] clip, long stamp, string token) {
+    private async Task RecognizeAsync(byte[] clip, long stamp, string token, bool requested = false) {
         if (recognitionBusy) { RecognitionStatus("An identification request is already running."); return; }
         var currentReceiver = receiver; int generation = recognitionGeneration;
         byte[]? sampleFingerprint = latestFingerprint; double sampleStep = latestFingerprintStep; long sampleStamp = fingerprintStamp;
@@ -347,9 +392,10 @@ public partial class MainWindow : Window
             if (elapsed > 35 || !lyricsClock.HasAudio) { RecognitionStatus("Audio changed or stopped. Identify again during playback."); return; }
             if (lyricsTrack != match.Track) {
                 lyricsTrack = match.Track; lyricsCover = null; recognizedTrack = true;
-                lyricsWindow?.SetLiveTrack(lyricsTrack, null);
+                if (!requested) lyricsWindow?.SetLiveTrack(lyricsTrack, null);
                 LogTrack(match.Track, "online audio identification");
             } else recognizedTrack = true;
+            if (requested) lyricsWindow?.ShowIdentifiedTrack(match.Track);
             if (match.Position is double position) lyricsClock.SetReferencePosition(position + MusicRecognition.ClipSeconds + elapsed);
             LogPlayback(true);
             if (sampleFingerprint == null || Math.Abs((sampleStamp - stamp) / (double)Stopwatch.Frequency) >= 2) {
@@ -360,7 +406,10 @@ public partial class MainWindow : Window
                 try { await FingerprintLibrary.Recognized.RememberAsync(match.Track, start, sampleStep, sampleFingerprint); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log("Could not save the local audio match."); }
             }
-            RecognitionStatus("Audio identified. Lyrics will follow the matched playback time.");
+            RecognitionStatus(match.Position.HasValue ? "Audio identified. Lyrics will follow the matched playback time."
+                : "Audio identified. Use Align time to set the phone's elapsed time.");
+        } catch (RecognitionServiceException ex) {
+            if (receiver == currentReceiver && generation == recognitionGeneration) RecognitionStatus(ex.Message);
         } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException) {
             if (receiver == currentReceiver && generation == recognitionGeneration)
                 RecognitionStatus("Identification unavailable. Check the token, connection and AudD limits.");
@@ -399,6 +448,7 @@ public partial class MainWindow : Window
         lyricsWindow.Closed += (_, _) => lyricsWindow = null;
         lyricsWindow.SetLiveTrack(lyricsTrack, lyricsCover);
         lyricsWindow.Show();
+        if (lyricsTrack == null && lyricsClock.HasAudio) lyricsWindow.SetAudioWithoutMetadata();
     }
     private void SetPlayerState(int state) {
         playerState = state;

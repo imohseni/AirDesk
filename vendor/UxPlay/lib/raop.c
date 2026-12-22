@@ -418,6 +418,19 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
     if (header_str) {
         free(header_str);
     }
+
+    /* Fixed labels only. Never include request URLs, headers or payloads. */
+    if (getenv("AIRDESK_DIAGNOSTICS") && !hls_request) {
+        const char *label = NULL;
+        if (!strcmp(method, "SETUP") || !strcmp(method, "RECORD") || !strcmp(method, "TEARDOWN"))
+            label = method;
+        else if (!strcmp(method, "POST") && !strcmp(url, "/play")) label = "POST /play";
+        else if (!strcmp(method, "POST") && !strcmp(url, "/reverse")) label = "POST /reverse";
+        if (label) {
+            printf("AIRDESK_REQUEST %s\n", label);
+            fflush(stdout);
+        }
+    }
     
     logger_log(raop->logger, LOGGER_DEBUG, "Handling request %s with URL %s", method, url);
     raop_handler_t handler = NULL;
@@ -514,6 +527,38 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
     http_response_finish(*response, response_data, response_datalen);
     int len = 0;
     const char *data = http_response_get_data(*response, &len);
+    /* Only emit fixed labels. URLs, query strings, headers and bodies can
+       contain media credentials or session tokens. */
+    if (getenv("AIRDESK_DIAGNOSTICS") && !hls_request && data && len > 0) {
+        const char *route = NULL;
+        const char *safe_method = NULL;
+        if (!strcmp(method, "SETUP") || !strcmp(method, "RECORD") ||
+            !strcmp(method, "OPTIONS") || !strcmp(method, "TEARDOWN")) {
+            safe_method = method;
+            route = "session";
+        } else if (!strcmp(method, "POST") &&
+                   (!strcmp(url, "/pair-setup") || !strcmp(url, "/pair-verify") ||
+                    !strcmp(url, "/fp-setup") || !strcmp(url, "/fp-setup2") ||
+                    !strcmp(url, "/server-info") || !strcmp(url, "/play") ||
+                    !strcmp(url, "/reverse"))) {
+            safe_method = "POST";
+            route = url;
+        } else if (!strcmp(method, "GET") &&
+                   (!strcmp(url, "/server-info") || !strcmp(url, "/playback-info"))) {
+            safe_method = "GET";
+            route = url;
+        }
+        if (route) {
+            char first_line[64] = {0};
+            int status = 0;
+            size_t count = (size_t)len < sizeof(first_line) - 1 ? (size_t)len : sizeof(first_line) - 1;
+            memcpy(first_line, data, count);
+            if (sscanf(first_line, "%*s %d", &status) == 1 && status >= 100 && status < 600) {
+                printf("AIRDESK_STAGE %s %s %d\n", safe_method, route, status);
+                fflush(stdout);
+            }
+        }
+    }
     if (response_data && response_datalen > 0) {
         len -= response_datalen;
     } else {

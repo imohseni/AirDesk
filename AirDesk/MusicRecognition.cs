@@ -7,6 +7,7 @@ using System.Text.Json;
 namespace AirDesk;
 
 public record RecognitionMatch(TrackInfo Track, double? Position);
+public sealed class RecognitionServiceException(string message) : Exception(message) { }
 
 // Audio is sent only after an explicit choice in the recognition dialog.
 public sealed class MusicRecognition
@@ -45,8 +46,15 @@ public sealed class MusicRecognition
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         var root = json.RootElement;
-        if (!root.TryGetProperty("status", out var status) || status.GetString() != "success")
-            throw new InvalidOperationException("AudD rejected the request. Check the token and service limits.");
+        if (!root.TryGetProperty("status", out var status) || status.GetString() != "success") {
+            int code = root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object &&
+                error.TryGetProperty("error_code", out var number) && number.TryGetInt32(out int value) ? value : 0;
+            throw new RecognitionServiceException(code switch {
+                900 or 901 or 903 => "AudD token is invalid or the shared demo limit has been reached.",
+                902 or 904 or 905 => "AudD request limit reached or the current plan does not allow this request.",
+                _ => "AudD rejected the audio sample. Check the token and service limits."
+            });
+        }
         if (!root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object) return null;
         string Field(string name) => result.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
         string title = Field("title"), artist = Field("artist");

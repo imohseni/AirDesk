@@ -75,8 +75,13 @@ public partial class LyricsWindow : Window
     {
         if (FollowCheck.IsChecked == true && shownTrack == null && !missingMetadataShown) {
             missingMetadataShown = true;
-            StatusLabel.Text = "No track title received. Try the music player's AirPlay output, Identify, Search, or Library.";
+            StatusLabel.Text = "Screen Mirroring may omit track details. Use Identify for audio lookup, or Search and Align time.";
         }
+    }
+    public void ShowIdentifiedTrack(TrackInfo track) {
+        liveTrack = track; liveCover = null; pinnedSelection = null; pinnedSource = null;
+        FollowCheck.IsChecked = true;
+        ShowTrack(track, null);
     }
     public void SetRecognitionStatus(string status) => StatusLabel.Text = status;
     private void IdentifyMusic(object sender, RoutedEventArgs e) => (Owner as MainWindow)?.ConfigureRecognition(this);
@@ -433,6 +438,7 @@ public partial class LyricsWindow : Window
             StatusLabel.Text = estimatedLines ? "Estimated line timing · adjust offset or import a timed LRC."
                 : lines.All(l => l.Words != null) ? "Word-timed lyrics · adjust offset if needed."
                 : "Line-synced lyrics · word highlighting is estimated.";
+            if (!clock.HasPosition) StatusLabel.Text += " · Use Align time when the phone is playing.";
             PositionSlider.Maximum = Math.Max(30, Math.Max(Math.Max(clock.Duration, result?.Duration ?? 0), lines[^1].Seconds + 10));
         }
         else if (!string.IsNullOrWhiteSpace(plain))
@@ -479,6 +485,7 @@ public partial class LyricsWindow : Window
             PositionSlider.Value = Math.Min(PositionSlider.Maximum, pos); updatingSlider = false;
         }
         if (lines.Count == 0) return;
+        if (!manual && !clock.HasPosition) return;
         int index = LrcParser.CurrentIndex(lines, Math.Max(0, pos + offset));
         if (index == active) { UpdateWord(index, Math.Max(0, pos + offset)); return; }
         int previous = active;

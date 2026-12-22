@@ -55,6 +55,16 @@ internal static class Program
         var windowFlags = BindingFlags.Instance | BindingFlags.NonPublic;
         var selectedTrack = new TrackInfo("Nothing Else Matters", "Metallica");
         var selected = new LyricsResult(selectedTrack, "[00:40.00]First\n[00:43.00]Second", Duration: 180);
+        var identifiedWindow = new LyricsWindow(playback);
+        var identifiedFollow = (System.Windows.Controls.CheckBox)identifiedWindow.FindName("FollowCheck");
+        ((System.Windows.Controls.CheckBox)identifiedWindow.FindName("OnlineCheck")).IsChecked = false;
+        identifiedFollow.IsChecked = false;
+        identifiedWindow.ShowIdentifiedTrack(selectedTrack);
+        if (identifiedFollow.IsChecked != true || !Equals(
+            typeof(LyricsWindow).GetField("shownTrack", windowFlags)!.GetValue(identifiedWindow), selectedTrack))
+            throw new Exception("Explicit identification did not resume following");
+        identifiedWindow.Close();
+        Console.WriteLine("PASS Explicit identification resumes following");
         typeof(LyricsWindow).GetField("shownTrack", windowFlags)!.SetValue(selectionWindow, selectedTrack);
         typeof(LyricsWindow).GetMethod("DisplayResult", windowFlags)!.Invoke(selectionWindow, new object[] { selected });
         typeof(LyricsWindow).GetMethod("BindSelection", windowFlags)!.Invoke(selectionWindow,

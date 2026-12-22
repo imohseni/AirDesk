@@ -36,3 +36,7 @@ This publishes a self-contained Windows x64 executable, collects media dependenc
 ## Troubleshooting
 
 Check Activity log for receiver errors and timing sources. Verify the private-network firewall rule and that both devices share a network without client isolation. If metadata is absent, use Search or a local music library. If song time is unavailable, use Align time. Physical AirPlay compatibility requires testing with a real sender.
+
+For playback negotiation issues, the Activity log shows fixed AirPlay request labels and response codes. These diagnostics omit request URLs, headers and bodies. Direct AirPlay video depends on the sender's playback protocol. Screen Mirroring is an alternative when the sender does not provide a compatible direct stream.
+
+AirDesk's vendored UxPlay changes add fixed negotiation diagnostics, optional audio decode diagnostics and a Windows ALAC arrival-clock fallback when sender synchronization is delayed. A later sender clock replaces the temporary anchor. The managed app selects the audio sink and displays a hint when a session records without a negotiated stream. These paths require physical sender testing for end-to-end validation.

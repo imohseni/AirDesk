@@ -1,6 +1,10 @@
 using AirDesk;
 
 static void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); }
+Check(AirPlayStage.TryParse("AIRDESK_STAGE RECORD session 200", out var stage) &&
+      stage.Method == "RECORD" && stage.Status == 200, "AirPlay negotiation stage parsed");
+Check(!AirPlayStage.TryParse("AIRDESK_STAGE RECORD session 999", out _) &&
+      !AirPlayStage.TryParse("AIRDESK_STAGE RECORD", out _), "Malformed AirPlay stages rejected");
 static byte[] Tag(string name, byte[] value) {
     byte[] result = new byte[8 + value.Length]; System.Text.Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
     System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(4), value.Length); value.CopyTo(result, 8); return result;
@@ -47,6 +51,14 @@ Check(MusicRecognition.ParseTimecode("03:42") == 222 && MusicRecognition.ParseTi
 var wave = MusicRecognition.Wave(new byte[MusicRecognition.ClipBytes]);
 Check(System.Text.Encoding.ASCII.GetString(wave, 0, 4) == "RIFF" && wave.Length == 44 + MusicRecognition.ClipBytes &&
       System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(24)) == 11025, "Recognition WAV header");
+using (var mock = new HttpClient(new RecognitionReplyHandler("""{"status":"error","error":{"error_code":901}}"""))) {
+    try {
+        await new MusicRecognition(mock).IdentifyAsync(new byte[MusicRecognition.ClipBytes], "test", CancellationToken.None);
+        throw new Exception("Recognition error was not reported");
+    } catch (RecognitionServiceException ex) {
+        Check(ex.Message.Contains("limit"), "Recognition quota errors are actionable");
+    }
+}
 var random = new Random(42); var fingerprint = new byte[4 * 80]; random.NextBytes(fingerprint);
 var excerpt = new FingerprintEntry(new TrackInfo("Song", "Artist"), 0, .124, fingerprint[..256], "", 0, 0, 30, true);
 var excerptMatch = FingerprintLibrary.Match(new[] { excerpt }, fingerprint[48..]);
@@ -158,4 +170,10 @@ if (args.Length == 1 && args[0] == "--metallica") {
     Console.WriteLine($"Metallica candidates={choices.Count}, unavailable={service.LastSearchUnavailable}");
     Check(choices.Any(c => LyricsMatching.Exact(c.Result.Track, metalOfficial) && !c.Exact),
         "Metallica filename produces a confirmable online candidate");
+}
+
+sealed class RecognitionReplyHandler(string json) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json) });
 }

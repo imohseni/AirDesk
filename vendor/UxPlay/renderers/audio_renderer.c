@@ -52,9 +52,21 @@ typedef struct audio_renderer_s {
     GstElement *volume;
     GstBus *bus;
     unsigned char ct;
+    gint decoded_seen;
 } audio_renderer_t ;
 static audio_renderer_t *renderer_type[NFORMATS];
 static audio_renderer_t *renderer = NULL;
+
+#ifdef _WIN32
+static GstPadProbeReturn airdesk_decoded_audio_probe(GstPad *pad, GstPadProbeInfo *info, gpointer data) {
+    audio_renderer_t *r = (audio_renderer_t *) data;
+    if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) &&
+        g_atomic_int_compare_and_exchange(&r->decoded_seen, 0, 1)) {
+        logger_log(logger, LOGGER_INFO, "AirDesk audio: first decoded PCM buffer reached the output pipeline");
+    }
+    return GST_PAD_PROBE_OK;
+}
+#endif
 
 /* GStreamer Caps strings for Airplay-defined audio compression types (ct) */
 
@@ -153,10 +165,10 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
         switch (i) {
         case 0:    /* AAC-ELD */
         case 2:    /* AAC-LC */
-            if (aac) g_string_append(launch, "avdec_aac ! ");
+            if (aac) g_string_append(launch, "avdec_aac name=airdesk_decoder ! ");
             break;
         case 1:    /* ALAC */
-            if (alac) g_string_append(launch, "avdec_alac ! ");
+            if (alac) g_string_append(launch, "avdec_alac name=airdesk_decoder ! ");
             break;
         case 3:   /*PCM*/
             break;
@@ -215,6 +227,17 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
 
         g_assert (renderer_type[i]->pipeline);
 #ifdef _WIN32
+        if (g_getenv("AIRDESK_AUDIO_DIAGNOSTICS")) {
+            GstElement *decoder = gst_bin_get_by_name(GST_BIN(renderer_type[i]->pipeline), "airdesk_decoder");
+            if (decoder) {
+                GstPad *pad = gst_element_get_static_pad(decoder, "src");
+                if (pad) {
+                    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, airdesk_decoded_audio_probe, renderer_type[i], NULL);
+                    gst_object_unref(pad);
+                }
+                gst_object_unref(decoder);
+            }
+        }
         if (analysis) airdesk_fingerprint_attach(renderer_type[i]->pipeline);
 #endif
         gst_pipeline_use_clock(GST_PIPELINE_CAST(renderer_type[i]->pipeline), clock);
@@ -304,6 +327,7 @@ static void get_renderer_type(unsigned char *ct, int *id) {
 void  audio_renderer_start(unsigned char *ct) {
     int id = -1;
     get_renderer_type(ct, &id);
+    if (id >= 0 && renderer_type[id]) g_atomic_int_set(&renderer_type[id]->decoded_seen, 0);
     if (id >= 0 && renderer) {
         if(*ct != renderer->ct) {
             gst_app_src_end_of_stream(GST_APP_SRC(renderer->appsrc));

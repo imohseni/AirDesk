@@ -49,6 +49,14 @@
               </ComboBox>
             </StackPanel>
           </Grid>
+          <StackPanel Margin="0,9,0,0">
+            <TextBlock Text="Audio output" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+            <ComboBox x:Name="AudioOutputBox" SelectedIndex="0" Padding="5,5" Foreground="#172536" Background="#EAF2F8">
+              <ComboBoxItem><TextBlock Text="Windows Audio (WASAPI)" Foreground="#172536"/></ComboBoxItem>
+              <ComboBoxItem><TextBlock Text="DirectSound" Foreground="#172536"/></ComboBoxItem>
+              <ComboBoxItem><TextBlock Text="Automatic" Foreground="#172536"/></ComboBoxItem>
+            </ComboBox>
+          </StackPanel>
           <WrapPanel Margin="0,10,0,0">
             <CheckBox x:Name="PinCheck" Content="Require PIN" Foreground="#EAF2F8" IsChecked="True" Margin="0,0,14,0"/>
             <CheckBox x:Name="AutoFullscreenCheck" Content="Fullscreen in landscape" Foreground="#EAF2F8" IsChecked="True"/>

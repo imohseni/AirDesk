@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>AirDesk</AssemblyName>
-    <Version>12.0.0</Version>
+    <Version>12.5.0</Version>
   </PropertyGroup>
 </Project>

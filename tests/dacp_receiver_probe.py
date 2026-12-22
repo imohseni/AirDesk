@@ -23,7 +23,8 @@ if port is None: raise RuntimeError('No available test ports')
 env = os.environ.copy()
 env.update(PATH=str(media / 'bin') + os.pathsep + env['PATH'],
            GST_PLUGIN_SYSTEM_PATH_1_0=str(media / 'lib/gstreamer-1.0'), GST_PLUGIN_PATH_1_0='',
-           GST_PLUGIN_SCANNER_1_0=str(media / 'bin/gst-plugin-scanner.exe'), AIRDESK_LYRICS_EVENTS='1')
+           GST_PLUGIN_SCANNER_1_0=str(media / 'bin/gst-plugin-scanner.exe'), AIRDESK_LYRICS_EVENTS='1',
+           AIRDESK_DIAGNOSTICS='1')
 process = subprocess.Popen([str(engine), '-n', 'AirDeskDiagnostic', '-nh', '-p', 'tcp', str(port)],
                            cwd=media, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -45,13 +46,14 @@ try:
         response = client.recv(4096)
         observed = []
         deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
+        required = {'AIRDESK_DACP 127.0.0.1 ABCD1234 12345', 'AIRDESK_STAGE OPTIONS session 200'}
+        while time.monotonic() < deadline and required:
             try: line = lines.get(timeout=.2)
             except queue.Empty: continue
             observed.append(line)
-            if line == 'AIRDESK_DACP 127.0.0.1 ABCD1234 12345':
-                print('PASS Native DACP session bridge'); break
-        else: raise RuntimeError(f'DACP session event not received; response={response[:100]!r}; output={observed[-15:]}')
+            required.discard(line)
+        if required: raise RuntimeError(f'Native events missing: {required}; response={response[:100]!r}')
+        print('PASS Native DACP session bridge and safe negotiation diagnostics')
 finally:
     process.terminate()
     try: process.wait(timeout=5)

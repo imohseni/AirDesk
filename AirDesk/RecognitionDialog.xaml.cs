@@ -10,11 +10,11 @@ public partial class RecognitionDialog : Window
     public RecognitionDialog(string token, bool automatic) {
         InitializeComponent(); TokenBox.Password = token; AutoBox.IsChecked = automatic;
     }
-    private void Approve(object sender, RoutedEventArgs e) {
+    private void Complete(bool identify) {
         if (Automatic && Token.Length == 0) { ErrorText.Text = "Enter your AudD token to enable automatic identification."; return; }
+        RequestNow = identify;
         DialogResult = true;
     }
-    private void Identify(object sender, RoutedEventArgs e) {
-        RequestNow = true; Approve(sender, e);
-    }
+    private void Approve(object sender, RoutedEventArgs e) => Complete(false);
+    private void Identify(object sender, RoutedEventArgs e) => Complete(true);
 }

@@ -980,6 +980,17 @@ raop_handler_setup(raop_conn_t *conn,
             logger_log(raop->logger, LOGGER_ERR, "Client did not supply timing_rport,"
                        " may be using unsupported AirPlay2 \"Remote Control\" protocol");
         }
+        if (getenv("AIRDESK_DIAGNOSTICS")) {
+            uint8_t screen = 0;
+            plist_t screen_node = plist_dict_get_item(req_root_node, "isScreenMirroringSession");
+            if (screen_node) plist_get_bool_val(screen_node, &screen);
+            logger_log(raop->logger, LOGGER_INFO,
+                       "AirDesk setup: session, timing=%s, timing-port=%s, screen-mirroring=%s",
+                       time_protocol == NTP ? "NTP" : time_protocol == TP_NONE ? "none" :
+                       time_protocol == TP_UNSPECIFIED ? "unspecified" : "other",
+                       timing_rport ? "present" : "absent",
+                       screen_node ? (screen ? "yes" : "no") : "unspecified");
+        }
         unsigned short timing_lport = raop->timing_lport;
 
         conn->raop_ntp = NULL;
@@ -1024,6 +1035,9 @@ raop_handler_setup(raop_conn_t *conn,
             plist_t req_stream_type_node = plist_dict_get_item(req_stream_node, "type");
             uint64_t type;
             plist_get_uint_val(req_stream_type_node, &type);
+            if (getenv("AIRDESK_DIAGNOSTICS"))
+                logger_log(raop->logger, LOGGER_INFO, "AirDesk setup: stream=%s",
+                           type == 110 ? "video-mirror" : type == 96 ? "audio" : "unsupported");
             logger_log(raop->logger, LOGGER_DEBUG, "type = %llu", type);
 
             switch (type) {

@@ -1,0 +1,153 @@
+<Window x:Class="AirDesk.LyricsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:AirDesk"
+        Title="AirDesk · Lyrics Play" Width="1080" Height="740" MinWidth="760" MinHeight="520"
+        Background="#171922" Closing="OnClosing" Loaded="OnLoaded" PreviewKeyDown="OnLyricsKeyDown">
+  <Window.Resources>
+    <Style x:Key="TransportButton" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="surface" Background="#18000000" CornerRadius="24" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Background" Value="#30FFFFFF"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="surface" Property="Opacity" Value=".55"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="PlaybackSlider" TargetType="Slider">
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Track x:Name="PART_Track" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value}">
+            <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+              <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" CornerRadius="2" Background="#F0FFFFFF"/></ControlTemplate></RepeatButton.Template>
+            </RepeatButton></Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+              <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" CornerRadius="2" Background="#55FFFFFF"/></ControlTemplate></RepeatButton.Template>
+            </RepeatButton></Track.IncreaseRepeatButton>
+            <Track.Thumb><Thumb Width="10" Height="10">
+              <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="White"/></ControlTemplate></Thumb.Template>
+            </Thumb></Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Grid ClipToBounds="True">
+    <Image x:Name="AmbientCover" Stretch="UniformToFill" Opacity=".48" IsHitTestVisible="False"/>
+    <Rectangle IsHitTestVisible="False">
+      <Rectangle.Fill>
+        <RadialGradientBrush Center=".25,.18" GradientOrigin=".25,.18" RadiusX=".95" RadiusY=".95">
+          <GradientStop x:Name="AmbientTint" Color="#B5355D79" Offset="0"/>
+          <GradientStop x:Name="FieldTint" Color="#C526384A" Offset=".52"/>
+          <GradientStop Color="#E0171922" Offset="1"/>
+          <RadialGradientBrush.RelativeTransform><TranslateTransform x:Name="AmbientDrift"/></RadialGradientBrush.RelativeTransform>
+        </RadialGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <Grid Margin="28,16,28,16">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid Margin="0,0,0,14">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <TextBlock Text="♫" FontSize="21" Foreground="#FFF3E9" Margin="0,0,9,0"/>
+          <TextBlock Text="Lyrics Play" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+        <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <CheckBox x:Name="OnlineCheck" Content="Online lookup" IsChecked="True" Foreground="White" Margin="0,0,12,0" Click="OnlineChanged" ToolTip="Search LRCLIB, MusicBrainz and Apple for track information"/>
+          <CheckBox x:Name="FollowCheck" Content="Follow AirPlay" IsChecked="True" Foreground="White" Margin="0,0,12,0" Click="FollowChanged"/>
+          <Button Content="Library" Padding="10,5" Margin="0,0,5,0" Click="LibraryMenu"/>
+          <Button Content="Identify" Padding="10,5" Margin="0,0,5,0" Click="IdentifyMusic" ToolTip="Identify a track from an audio sample"/>
+          <Button Content="Search" Padding="10,5" Margin="0,0,5,0" Click="ToggleSearch"/>
+          <Button Content="Matches" Padding="10,5" Margin="0,0,5,0" Click="ShowAlternatives"/>
+          <Button Content="Import LRC" Padding="10,5" Click="ImportLrc"/>
+          <Button x:Name="FullscreenButton" Content="Full screen" Padding="10,5" Margin="5,0,0,0" Click="ToggleFullscreen"/>
+        </WrapPanel>
+      </Grid>
+      <Grid Grid.Row="1" x:Name="SearchPanel" Visibility="Collapsed" Margin="0,0,0,10">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBox x:Name="SearchTitle" ToolTip="Track title" Margin="0,0,6,0"/>
+        <TextBox x:Name="SearchArtist" Grid.Column="1" ToolTip="Artist" Margin="0,0,6,0"/>
+        <Button Grid.Column="2" Content="Find" Padding="10,6" Click="SearchTrack"/>
+      </Grid>
+      <Grid Grid.Row="2">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="42*"/><ColumnDefinition Width="58*"/></Grid.ColumnDefinitions>
+        <Grid Margin="0,0,24,0">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid x:Name="ArtArea" SizeChanged="ArtAreaChanged" ClipToBounds="True">
+            <Border x:Name="ArtFrame" Width="240" Height="240" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14" Background="#304052" ClipToBounds="True">
+              <Grid>
+                <TextBlock Text="♫" FontSize="76" Foreground="#80D9CB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image x:Name="CoverImage" Stretch="UniformToFill"/>
+                <Rectangle x:Name="ArtFadeLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                  <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00171922" Offset=".68"/><GradientStop x:Name="ArtFade" Color="#80171922" Offset="1"/>
+                  </LinearGradientBrush></Rectangle.Fill>
+                </Rectangle>
+              </Grid>
+            </Border>
+          </Grid>
+          <StackPanel Grid.Row="1" Margin="2,12,0,0">
+            <TextBlock x:Name="TrackTitle" Text="Waiting for a track" FontSize="26" FontWeight="Bold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TrackArtist" FontSize="18" Foreground="#DAFFFFFF" TextWrapping="Wrap"/>
+            <TextBlock x:Name="AlbumInfo" FontSize="13" Foreground="#BFFFFFFF" Margin="0,3,0,0"/>
+            <Button x:Name="AlbumLink" Content="View album" Padding="7,3" Margin="0,4,0,0" HorizontalAlignment="Left" Visibility="Collapsed" Click="OpenAlbum"/>
+          </StackPanel>
+          <StackPanel Grid.Row="2" Margin="2,12,0,0">
+            <Slider x:Name="PositionSlider" Style="{StaticResource PlaybackSlider}" Minimum="0" Maximum="300" IsHitTestVisible="False" ValueChanged="PositionChanged"/>
+            <Grid>
+              <TextBlock x:Name="TimeLabel" Text="0:00" FontSize="12" Foreground="#BFFFFFFF"/>
+                <TextBlock x:Name="TimingLabel" Text="Waiting for audio" FontSize="10" Foreground="#BFFFFFFF" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="DurationLabel" Text="0:00" FontSize="12" Foreground="#BFFFFFFF" HorizontalAlignment="Right"/>
+            </Grid>
+          </StackPanel>
+          <StackPanel Grid.Row="3" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Button x:Name="PreviousControl" Style="{StaticResource TransportButton}" Content="↶ 10" Tag="back" Padding="12,7" Margin="0,0,8,0" Click="TransportClick"/>
+              <Button x:Name="PlayControl" Style="{StaticResource TransportButton}" Content="▶" Tag="toggle" FontSize="22" Padding="20,5" Click="TransportClick"/>
+              <Button x:Name="NextControl" Style="{StaticResource TransportButton}" Content="10 ↷" Tag="forward" Padding="12,7" Margin="8,0,0,0" Click="TransportClick"/>
+            </StackPanel>
+            <TextBlock x:Name="TransportLabel" Text="Playback is controlled on your device" FontSize="11" Foreground="#BFFFFFFF" TextAlignment="Center" Margin="0,5,0,0"/>
+          </StackPanel>
+          <local:SpectrumView x:Name="Spectrum" Grid.Row="4" Height="30" Margin="12,7,12,0"/>
+        </Grid>
+        <Grid Grid.Column="1" Margin="12,0,0,0">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <TextBlock Text="LYRICS" FontSize="12" FontWeight="SemiBold" Foreground="#BFFFFFFF" Margin="12,4,0,8"/>
+          <Border Grid.Row="1" x:Name="CandidatesPanel" Visibility="Collapsed" Background="#A52A3544" CornerRadius="14" Padding="12" Margin="0,0,0,8">
+            <StackPanel>
+              <TextBlock Text="Possible matches" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+              <ListBox x:Name="CandidateList" MaxHeight="135" Background="#B51A2635" Foreground="White" BorderThickness="0" SelectionChanged="CandidateChanged">
+                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6,4">
+                  <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Details}" Foreground="#BFFFFFFF" FontSize="12"/>
+                </StackPanel></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="CandidatePreview" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" Foreground="#CFFFFFFF" Margin="0,7"/>
+              <Button Content="Confirm and save" HorizontalAlignment="Right" Padding="12,5" Click="ConfirmCandidate"/>
+            </StackPanel>
+          </Border>
+          <ScrollViewer Grid.Row="2" x:Name="LyricsScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" SizeChanged="LyricsViewportChanged">
+            <StackPanel x:Name="LyricsLines" Margin="10,0,14,0"/>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+      <Grid Grid.Row="3" Margin="0,10,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock x:Name="StatusLabel" FontSize="12" Foreground="#CFFFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Text="Start AirPlay music or search for a track."/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button x:Name="AlignButton" Content="Align time" Padding="8,3" Margin="0,0,10,0" Click="AlignTime" ToolTip="Enter the elapsed time shown on your phone"/>
+          <CheckBox x:Name="ManualClockCheck" Content="Manual timing" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0" Click="ManualClockChanged"/>
+          <Button x:Name="ManualPlay" Content="Play" Visibility="Collapsed" Padding="8,3" Margin="0,0,10,0" IsEnabled="False" Click="ManualPlayClick"/>
+          <TextBlock Text="Offset" FontSize="12" Foreground="#CFFFFFFF" VerticalAlignment="Center" Margin="0,0,5,0"/>
+          <Button Content="−" Padding="8,3" Click="OffsetMinus"/>
+          <TextBlock x:Name="OffsetLabel" Text="0.0s" Width="40" TextAlignment="Center" VerticalAlignment="Center"/>
+          <Button Content="+" Padding="8,3" Click="OffsetPlus"/>
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

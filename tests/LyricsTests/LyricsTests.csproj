@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../AirDesk/LyricsCore.cs" Link="LyricsCore.cs" />
+    <Compile Include="../../AirDesk/LyricsService.cs" Link="LyricsService.cs" />
+    <Compile Include="../../AirDesk/LyricsMatching.cs" Link="LyricsMatching.cs" />
+    <Compile Include="../../AirDesk/LyricsSearch.cs" Link="LyricsSearch.cs" />
+    <Compile Include="../../AirDesk/FingerprintLibrary.cs" Link="FingerprintLibrary.cs" />
+    <Compile Include="../../AirDesk/MusicRecognition.cs" Link="MusicRecognition.cs" />
+    <Compile Include="../../AirDesk/DacpMonitor.cs" Link="DacpMonitor.cs" />
+  </ItemGroup>
+</Project>

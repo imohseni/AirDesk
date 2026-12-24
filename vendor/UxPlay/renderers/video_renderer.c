@@ -994,7 +994,14 @@ static gboolean gstreamer_video_pipeline_bus_callback(GstBus *bus, GstMessage *m
         if (!hls_video || closed_window) {
             gst_bus_set_flushing(bus, TRUE);
             gst_element_set_state (renderer->pipeline, GST_STATE_READY);
-            g_main_loop_quit( (GMainLoop *) loop);
+            if (closed_window) {
+                g_print("AIRDESK_WINDOW_CLOSED\n");
+                fflush(stdout);
+                g_main_loop_quit((GMainLoop *) loop);
+            } else {
+                logger_log(logger, LOGGER_WARNING,
+                           "AirDesk video: mirroring pipeline stopped; receiver remains available for another stream");
+            }
         }
         break;
     }

@@ -53,15 +53,58 @@ typedef struct audio_renderer_s {
     GstBus *bus;
     unsigned char ct;
     gint decoded_seen;
+    guint recovery_source;
+    gint recovery_attempts;
+    gboolean recovery_pending;
 } audio_renderer_t ;
 static audio_renderer_t *renderer_type[NFORMATS];
 static audio_renderer_t *renderer = NULL;
+
+static gboolean airdesk_retry_audio_pipeline(gpointer data);
+
+static void airdesk_schedule_audio_retry(audio_renderer_t *r) {
+    static const guint delays[] = { 1, 2, 4, 8, 16 };
+    if (!r || r->recovery_source || !r->recovery_pending) return;
+    gint attempt = g_atomic_int_get(&r->recovery_attempts);
+    if (attempt >= (gint) G_N_ELEMENTS(delays)) {
+        logger_log(logger, LOGGER_WARNING,
+                   "AirDesk audio: automatic restart limit reached; receiver remains available and will retry on the next audio setup");
+        return;
+    }
+    g_atomic_int_set(&r->recovery_attempts, attempt + 1);
+    guint delay = delays[attempt];
+    logger_log(logger, LOGGER_WARNING, "AirDesk audio: retrying the output pipeline in %u second(s), attempt %d of %u",
+               delay, attempt + 1, (guint) G_N_ELEMENTS(delays));
+    r->recovery_source = g_timeout_add_seconds(delay, airdesk_retry_audio_pipeline, r);
+}
+
+static gboolean airdesk_retry_audio_pipeline(gpointer data) {
+    audio_renderer_t *r = (audio_renderer_t *) data;
+    if (!r) return G_SOURCE_REMOVE;
+    r->recovery_source = 0;
+    if (renderer != r || !r->recovery_pending || !r->pipeline || !r->bus) return G_SOURCE_REMOVE;
+
+    gst_bus_set_flushing(r->bus, FALSE);
+    GstStateChangeReturn result = gst_element_set_state(r->pipeline, GST_STATE_PLAYING);
+    if (result == GST_STATE_CHANGE_FAILURE) {
+        logger_log(logger, LOGGER_WARNING, "AirDesk audio: output pipeline could not restart yet");
+        gst_bus_set_flushing(r->bus, TRUE);
+        gst_element_set_state(r->pipeline, GST_STATE_NULL);
+        airdesk_schedule_audio_retry(r);
+        return G_SOURCE_REMOVE;
+    }
+    r->recovery_pending = FALSE;
+    gst_audio_pipeline_base_time = gst_element_get_base_time(r->appsrc);
+    logger_log(logger, LOGGER_INFO, "AirDesk audio: output pipeline restart requested");
+    return G_SOURCE_REMOVE;
+}
 
 #ifdef _WIN32
 static GstPadProbeReturn airdesk_decoded_audio_probe(GstPad *pad, GstPadProbeInfo *info, gpointer data) {
     audio_renderer_t *r = (audio_renderer_t *) data;
     if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) &&
         g_atomic_int_compare_and_exchange(&r->decoded_seen, 0, 1)) {
+        g_atomic_int_set(&r->recovery_attempts, 0);
         logger_log(logger, LOGGER_INFO, "AirDesk audio: first decoded PCM buffer reached the output pipeline");
     }
     return GST_PAD_PROBE_OK;
@@ -282,8 +325,12 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
 
 void audio_renderer_stop() {
     if (renderer) {
+        if (renderer->recovery_source) { g_source_remove(renderer->recovery_source); renderer->recovery_source = 0; }
         gst_app_src_end_of_stream(GST_APP_SRC(renderer->appsrc));
         gst_element_set_state (renderer->pipeline, GST_STATE_NULL);
+        gst_bus_set_flushing(renderer->bus, FALSE);
+        renderer->recovery_pending = FALSE;
+        g_atomic_int_set(&renderer->recovery_attempts, 0);
         renderer = NULL;
     }
 }
@@ -330,16 +377,27 @@ void  audio_renderer_start(unsigned char *ct) {
     if (id >= 0 && renderer_type[id]) g_atomic_int_set(&renderer_type[id]->decoded_seen, 0);
     if (id >= 0 && renderer) {
         if(*ct != renderer->ct) {
+            if (renderer->recovery_source) { g_source_remove(renderer->recovery_source); renderer->recovery_source = 0; }
             gst_app_src_end_of_stream(GST_APP_SRC(renderer->appsrc));
             gst_element_set_state (renderer->pipeline, GST_STATE_NULL);
             logger_log(logger, LOGGER_INFO, "changed audio connection, format %s", format[id]);
             renderer = renderer_type[id];
+            renderer->recovery_pending = FALSE;
+            g_atomic_int_set(&renderer->recovery_attempts, 0);
+            gst_bus_set_flushing(renderer->bus, FALSE);
             gst_element_set_state (renderer->pipeline, GST_STATE_PLAYING);
             gst_audio_pipeline_base_time = gst_element_get_base_time(renderer->appsrc);
+        } else if (renderer->recovery_pending) {
+            if (renderer->recovery_source) { g_source_remove(renderer->recovery_source); renderer->recovery_source = 0; }
+            g_atomic_int_set(&renderer->recovery_attempts, 0);
+            airdesk_retry_audio_pipeline(renderer);
         }
     } else if (id >= 0) {
         logger_log(logger, LOGGER_INFO, "start audio connection, format %s", format[id]);
         renderer = renderer_type[id];
+        renderer->recovery_pending = FALSE;
+        g_atomic_int_set(&renderer->recovery_attempts, 0);
+        gst_bus_set_flushing(renderer->bus, FALSE);
         gst_element_set_state (renderer->pipeline, GST_STATE_PLAYING);
         gst_audio_pipeline_base_time = gst_element_get_base_time(renderer->appsrc);
     } else {
@@ -445,20 +503,30 @@ void audio_renderer_destroy() {
 }
 
 static gboolean gstreamer_audio_pipeline_bus_callback(GstBus *bus, GstMessage *message, void *loop) {
+    (void) loop;
     switch (GST_MESSAGE_TYPE(message)) {
     case GST_MESSAGE_ERROR: {
         GError *err = NULL;
         gchar *debug = NULL;
         gst_message_parse_error (message, &err, &debug);
-        logger_log(logger, LOGGER_INFO, "GStreamer error (audio): %s %s", GST_MESSAGE_SRC_NAME(message),err->message);
-        g_error_free(err);
+        logger_log(logger, LOGGER_WARNING, "GStreamer error (audio): %s %s",
+                   GST_MESSAGE_SRC_NAME(message), err ? err->message : "unknown error");
         g_free(debug);
-        if (renderer->appsrc) {
-            gst_app_src_end_of_stream (GST_APP_SRC(renderer->appsrc));
+        audio_renderer_t *failed = NULL;
+        for (int i = 0; i < NFORMATS; i++) {
+            if (renderer_type[i] && renderer_type[i]->bus == bus) {
+                failed = renderer_type[i];
+                break;
+            }
         }
+        if (err) g_error_free(err);
+        if (!failed) return TRUE;
+        if (failed->appsrc) gst_app_src_end_of_stream(GST_APP_SRC(failed->appsrc));
         gst_bus_set_flushing(bus, TRUE);
-        gst_element_set_state (renderer->pipeline, GST_STATE_READY);
-        g_main_loop_quit( (GMainLoop *) loop);
+        gst_element_set_state(failed->pipeline, GST_STATE_NULL);
+        failed->recovery_pending = TRUE;
+        if (failed == renderer) airdesk_schedule_audio_retry(failed);
+        logger_log(logger, LOGGER_WARNING, "AirDesk audio: receiver stays available while the audio output recovers");
 	break;
     }
     case GST_MESSAGE_EOS:

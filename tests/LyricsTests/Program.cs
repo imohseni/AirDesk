@@ -5,6 +5,11 @@ Check(AirPlayStage.TryParse("AIRDESK_STAGE RECORD session 200", out var stage) &
       stage.Method == "RECORD" && stage.Status == 200, "AirPlay negotiation stage parsed");
 Check(!AirPlayStage.TryParse("AIRDESK_STAGE RECORD session 999", out _) &&
       !AirPlayStage.TryParse("AIRDESK_STAGE RECORD", out _), "Malformed AirPlay stages rejected");
+Check(ReceiverRecoveryPolicy.DelayForAttempt(0) == TimeSpan.FromSeconds(2) &&
+      ReceiverRecoveryPolicy.DelayForAttempt(1) == TimeSpan.FromSeconds(5) &&
+      ReceiverRecoveryPolicy.DelayForAttempt(4) == TimeSpan.FromSeconds(30) &&
+      ReceiverRecoveryPolicy.DelayForAttempt(20) == TimeSpan.FromSeconds(30),
+      "Receiver recovery backoff grows and remains capped");
 static byte[] Tag(string name, byte[] value) {
     byte[] result = new byte[8 + value.Length]; System.Text.Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
     System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(4), value.Length); value.CopyTo(result, 8); return result;

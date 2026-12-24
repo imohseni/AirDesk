@@ -37,6 +37,10 @@ public partial class MainWindow : Window
     private readonly System.Windows.Threading.DispatcherTimer metadataGrace = new() { Interval = TimeSpan.FromSeconds(8) };
     private readonly System.Windows.Threading.DispatcherTimer metadataFallback = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly System.Windows.Threading.DispatcherTimer negotiationWatch = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly System.Windows.Threading.DispatcherTimer receiverRestart = new();
+    private bool keepReceiverRunning;
+    private int receiverRestartAttempts;
+    private DateTime receiverStartedAt;
     private bool mediaNegotiated;
     private long lastAudioStamp, endStamp;
     private long lastPlaybackLog;
@@ -47,6 +51,10 @@ public partial class MainWindow : Window
     private record Settings(string Name, bool Pin, bool AutoFullscreen = true, int Quality = 0, int AudioOutput = 0);
     public MainWindow() {
         InitializeComponent();
+        receiverRestart.Tick += (_, _) => {
+            receiverRestart.Stop();
+            if (keepReceiverRunning && receiver == null) StartReceiver(automaticRestart: true);
+        };
         negotiationWatch.Tick += (_, _) => {
             negotiationWatch.Stop();
             if (receiver != null && !mediaNegotiated)
@@ -75,10 +83,27 @@ public partial class MainWindow : Window
         return null;
     }
     private void ToggleReceiver(object sender, RoutedEventArgs e) {
+        if (receiverRestart.IsEnabled) {
+            receiverRestart.Stop();
+            receiverRestartAttempts = 0;
+            keepReceiverRunning = true;
+            StartReceiver(automaticRestart: false);
+            return;
+        }
         if (receiver != null) { StopReceiver(); return; }
+        receiverRestartAttempts = 0;
+        keepReceiverRunning = true;
+        StartReceiver(automaticRestart: false);
+    }
+
+    private void StartReceiver(bool automaticRestart) {
         var portableEngine = Path.Combine(AppContext.BaseDirectory, "media", "uxplay.exe");
         var engine = File.Exists(portableEngine) ? portableEngine : FindFile(@"engine\current\uxplay.exe") ?? FindFile(@"engine\uxplay.exe") ?? FindFile(@"vendor\UxPlay\build\uxplay.exe");
-        if (engine == null) { Log("Engine missing. Set up the engine first."); SetupEngine(sender,e); return; }
+        if (engine == null) {
+            Log("Engine missing. Set up the engine first.");
+            if (automaticRestart) ScheduleReceiverRestart(); else SetupEngine(this, new RoutedEventArgs());
+            return;
+        }
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl)) { MessageBox.Show("Enter a valid receiver name."); return; }
         try {
@@ -125,10 +150,38 @@ public partial class MainWindow : Window
                 });
             };
             p.ErrorDataReceived += (_, a) => { if (a.Data != null) Dispatcher.BeginInvoke(() => Log(a.Data)); };
-            p.Exited += (_, _) => Dispatcher.BeginInvoke(() => { if (receiver == p) { receiver = null; SetRunning(false); Log("Receiver exited."); } p.Dispose(); });
+            p.Exited += (_, _) => Dispatcher.BeginInvoke(() => {
+                if (receiver == p) {
+                    receiver = null; SetRunning(false); Log("Receiver exited.");
+                    if (keepReceiverRunning) {
+                        if (DateTime.UtcNow - receiverStartedAt > TimeSpan.FromMinutes(3)) receiverRestartAttempts = 0;
+                        ScheduleReceiverRestart();
+                    }
+                }
+                p.Dispose();
+            });
             if (!p.Start()) throw new InvalidOperationException("Could not start receiver.");
-            receiver = p; p.StandardInput.AutoFlush = true; p.BeginOutputReadLine(); p.BeginErrorReadLine(); SetRunning(true); Log("Receiver started as " + name); Log("Audio output: " + audioSink);
-        } catch (Exception ex) { Log(ex.Message); MessageBox.Show(ex.Message, "Receiver error"); }
+            receiver = p; receiverStartedAt = DateTime.UtcNow;
+            p.StandardInput.AutoFlush = true; p.BeginOutputReadLine(); p.BeginErrorReadLine();
+            SetRunning(true); Log("Receiver started as " + name); Log("Audio output: " + audioSink);
+            if (automaticRestart) Log("Receiver recovered and is advertising again. Reconnect from the phone if needed.");
+        } catch (Exception ex) {
+            Log(ex.Message);
+            if (automaticRestart) ScheduleReceiverRestart();
+            else MessageBox.Show(ex.Message, "Receiver error");
+        }
+    }
+
+    private void ScheduleReceiverRestart() {
+        if (!keepReceiverRunning || receiverRestart.IsEnabled) return;
+        var delay = ReceiverRecoveryPolicy.DelayForAttempt(receiverRestartAttempts++);
+        receiverRestart.Interval = delay;
+        SetRunning(false);
+        StatusText.Text = "Receiver recovering";
+        StatusDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E8B75A"));
+        StartButton.Content = "Retry receiver now";
+        Log($"Receiver will retry in {delay.TotalSeconds:0} seconds (attempt {receiverRestartAttempts}).");
+        receiverRestart.Start();
     }
     internal static void ConfigureMediaEnvironment(ProcessStartInfo info, string engine) {
             var media = Path.GetDirectoryName(engine)!;
@@ -486,6 +539,8 @@ public partial class MainWindow : Window
         PlayerCommand(command);
     }
     private void StopReceiver() {
+        keepReceiverRunning = false;
+        receiverRestart.Stop();
         var p = receiver; receiver = null;
         try { if (p != null && !p.HasExited) p.Kill(true); } catch (Exception ex) { Log(ex.Message); }
         SetRunning(false);

@@ -2,7 +2,7 @@
 
 [فارسی](README.fa.md) · [Development](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-AirDesk is an open-source Windows AirPlay receiver for watching an iPhone or iPad screen and listening to its audio. It also includes Lyrics Play, a synchronized now-playing view with artwork and an audio visualizer. The current source version is 12.
+AirDesk is an open-source Windows receiver for watching an iPhone or iPad screen over AirPlay and compatible Android phones over Windows Wireless Display (Miracast). It also includes Lyrics Play, a synchronized now-playing view with artwork and an audio visualizer. The current source version is 12.7.0.
 
 ## Getting started
 
@@ -10,11 +10,11 @@ For a portable installation, build the offline ZIP using the instructions in [De
 
 AirDesk is an independent project and is not affiliated with Apple. AirPlay compatibility depends on the sender and network. Protected video may be unavailable. Online lyrics, artwork and optional recognition require internet access.
 
-Windows x64 AirPlay receiver for iPhone and iPad screen mirroring with audio. The separate video window automatically enters fullscreen when decoded frames are wider than they are tall and returns to windowed mode for portrait frames.
+Windows x64 AirPlay receiver for iPhone and iPad screen mirroring with audio. AirDesk can also open Windows Wireless Display to mirror compatible Android phones over Miracast. Android video appears in Windows' Wireless Display window. The separate AirPlay video window automatically enters fullscreen when decoded frames are wider than they are tall and returns to windowed mode for portrait frames.
 
 ## Use the offline package
 
-Extract the complete `AirDesk-v12-win-x64.zip` and run `AirDesk-v12/AirDesk.exe`. Keep the extracted folder together. The package includes the .NET runtime, receiver and media libraries. No development tools or internet connection are needed for local mirroring.
+Extract the complete offline ZIP and run `AirDesk.exe`. Keep the extracted folder together. The package includes the .NET runtime, AirPlay receiver and media libraries. AirPlay mirroring works offline. Android mirroring uses Microsoft's Windows Wireless Display feature; if Windows does not already have it, install it once from Windows Settings, which may require Windows Update.
 
 The compact build bundles the English .NET resources and runtime into the executable. Windows extracts bundled native runtime files to the user's temporary directory when needed. The media folder remains beside the executable.
 
@@ -22,6 +22,8 @@ The compact build bundles the English .NET resources and runtime into the execut
 2. Start the receiver and allow the Windows firewall prompt for the private network if shown.
 3. On the phone, open Control Center → Screen Mirroring, select the receiver and enter the PIN if requested.
 4. Rotate the phone to landscape. Enable screen rotation on the phone if necessary.
+
+For Android, click **Connect Android**, then choose **Cast**, **Smart View** or **Wireless display** on the phone and select this PC. This uses Miracast and requires a Miracast-capable Android phone and Wi-Fi adapter. Google Pixel phones do not support Miracast. Windows shows the Android mirror in its own Wireless Display window, separate from AirDesk's AirPlay video window.
 
 The default requests HEVC up to 4K and 60 fps. The sender chooses the actual resolution and frame rate. Select 1080p at 60 or 30 fps if the network or PC cannot sustain the default. The video renderer uses Direct3D 11 for display scaling. A wired PC connection or a strong 5 GHz Wi-Fi connection can help reduce stutter.
 

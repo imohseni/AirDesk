@@ -548,6 +548,21 @@ public partial class MainWindow : Window
         try { if (p != null && !p.HasExited) p.Kill(true); } catch (Exception ex) { Log(ex.Message); }
         SetRunning(false);
     }
+    private void ConnectAndroid(object sender, RoutedEventArgs e) {
+        if (WirelessDisplayLauncher.TryLaunch(out var error)) {
+            Log("Windows Wireless Display opened. On Android, choose Cast, Smart View or Wireless display; the mirrored screen appears in the Windows receiver window.");
+            return;
+        }
+
+        Log("Windows Wireless Display could not start: " + error);
+        var choice = MessageBox.Show(
+            "Windows Wireless Display is not installed or could not start. Install the Wireless Display optional feature in Windows Settings, then try again. Installation may require Windows Update. The PC Wi-Fi adapter and Android phone must support Miracast.\n\nOpen Windows Optional Features now?",
+            "Android Miracast setup", MessageBoxButton.YesNo, MessageBoxImage.Information);
+        if (choice != MessageBoxResult.Yes) return;
+        try {
+            Process.Start(new ProcessStartInfo("ms-settings:optionalfeatures") { UseShellExecute = true });
+        } catch (Exception ex) { Log("Could not open Windows Optional Features: " + ex.Message); }
+    }
     internal void StopForConflictingVersion() => StopReceiver();
     private async void AllowNetworkAccess(object sender, RoutedEventArgs e) {
         var engine = Path.Combine(AppContext.BaseDirectory, "media", "uxplay.exe");

@@ -1,5 +1,5 @@
 <Window x:Class="AirDesk.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AirDesk 12 · AirPlay Receiver" Width="900" Height="650" MinWidth="720" MinHeight="550"
+        Title="AirDesk 12.7 · AirPlay + Android Miracast" Width="900" Height="650" MinWidth="720" MinHeight="550"
         Background="#101C29" WindowStartupLocation="CenterScreen" Closing="OnClosing" PreviewKeyDown="OnPreviewKeyDown">
   <Grid Margin="24,18,24,18">
     <Grid.RowDefinitions>
@@ -24,7 +24,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="Receive from your phone" FontSize="23" FontWeight="SemiBold"/>
-          <TextBlock Text="Mirror your iPhone or iPad screen with audio." Style="{StaticResource Caption}" Margin="0,3,10,0"/>
+          <TextBlock Text="Mirror iPhone or iPad with AirPlay, or use Windows Wireless Display for compatible Android phones." Style="{StaticResource Caption}" Margin="0,3,10,0" TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="SetupButton" Content="Set up engine" Margin="0,0,8,0" Click="SetupEngine"/>
@@ -65,9 +65,11 @@
       </Border>
       <Border Grid.Column="2" Background="#182838" CornerRadius="14" Padding="15" BorderBrush="#2A3D50" BorderThickness="1">
         <StackPanel><TextBlock Text="Connect your phone" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,7"/>
-          <TextBlock Text="1   Join the same local network." Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-          <TextBlock Text="2   Open Control Center → Screen Mirroring." Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-          <TextBlock Text="3   Select AirDesk and enter the PIN." Style="{StaticResource Caption}"/>
+          <TextBlock Text="iPhone or iPad · AirPlay" FontSize="12" FontWeight="SemiBold" Foreground="#EAF2F8" Margin="0,0,0,3"/>
+          <TextBlock Text="Join the local network, then open Control Center → Screen Mirroring and select AirDesk." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <TextBlock Text="Android · Miracast" FontSize="12" FontWeight="SemiBold" Foreground="#EAF2F8" Margin="0,0,0,3"/>
+          <TextBlock Text="Open Windows Wireless Display, then choose Cast / Smart View / Wireless display on your phone." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+          <Button x:Name="ConnectAndroidButton" Content="Connect Android" HorizontalAlignment="Left" Padding="10,6" Click="ConnectAndroid"/>
         </StackPanel>
       </Border>
     </Grid>

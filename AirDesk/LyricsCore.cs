@@ -98,8 +98,10 @@ public static class LrcParser
 public sealed class PlaybackClock
 {
     private double position, duration;
-    private long positionStamp, audioStamp;
+    private double playbackRate = 1, lastReportedPosition;
+    private long positionStamp, audioStamp, lastReportedStamp;
     private bool hasPosition, hasAudio, stopped, estimated, reference, remote, remotePaused, signalKnown, signalActive;
+    private bool hasReportedPosition, reportedRemote;
     private readonly Func<long> timestamp;
     private readonly long frequency;
     public PlaybackClock() : this(Stopwatch.GetTimestamp, Stopwatch.Frequency) { }
@@ -113,28 +115,52 @@ public sealed class PlaybackClock
     public bool IsRemotePaused => IsRemote && remotePaused;
     public bool IsSignalPaused => estimated && signalKnown && !signalActive;
     public bool IsStopped => stopped;
+    public double PlaybackRate => playbackRate;
     public bool HasAudio => hasAudio && !stopped && (timestamp() - audioStamp) / (double)frequency < 1.5;
     public void SetPosition(double seconds, double length)
     {
         if (!double.IsFinite(seconds) || !double.IsFinite(length) || seconds < 0 || length <= 0 || seconds > length) return;
-        position = seconds; duration = length; positionStamp = timestamp(); hasPosition = true; estimated = stopped = reference = remote = remotePaused = false;
+        position = seconds; duration = length; positionStamp = timestamp(); hasPosition = true;
+        estimated = stopped = reference = remote = remotePaused = false; playbackRate = 1; hasReportedPosition = false;
+    }
+    public void SetReportedPosition(double seconds, double length) {
+        SetTrackedPosition(seconds, length, false, true);
     }
     public void SetRemotePosition(double seconds, double length, bool playing) {
+        SetTrackedPosition(seconds, length, true, playing);
+    }
+    private void SetTrackedPosition(double seconds, double length, bool isRemote, bool playing) {
         if (!double.IsFinite(seconds) || !double.IsFinite(length) || seconds < 0 || length <= 0 || seconds > length) return;
-        position = seconds; duration = length; positionStamp = timestamp(); hasPosition = remote = true;
-        estimated = reference = stopped = false; remotePaused = !playing;
+        long now = timestamp();
+        if (playing && hasReportedPosition && hasPosition && !stopped && reportedRemote == isRemote) {
+            double elapsed = (now - lastReportedStamp) / (double)frequency;
+            double delta = seconds - lastReportedPosition;
+            if (elapsed is >= .2 and <= 8 && delta >= 0) {
+                double observedRate = delta / elapsed;
+                if (double.IsFinite(observedRate) && observedRate is >= .5 and <= 2.0)
+                    playbackRate = playbackRate * .5 + observedRate * .5;
+                else playbackRate = 1;
+            } else playbackRate = 1;
+        } else playbackRate = 1;
+        position = seconds; duration = length; positionStamp = now; hasPosition = true;
+        estimated = reference = stopped = false; remote = isRemote; remotePaused = isRemote && !playing;
+        hasReportedPosition = playing; reportedRemote = isRemote;
+        lastReportedPosition = seconds; lastReportedStamp = now;
     }
     public void InvalidateRemotePosition() {
         if (!remote) return;
-        position = duration = 0; hasPosition = remote = remotePaused = estimated = reference = false;
+        position = duration = 0; hasPosition = remote = remotePaused = estimated = reference = hasReportedPosition = false;
+        playbackRate = 1;
     }
     public void SetReferencePosition(double seconds) {
         if (!double.IsFinite(seconds) || seconds < 0 || seconds > 86400) return;
-        position = seconds; duration = 0; positionStamp = timestamp(); hasPosition = reference = true; estimated = stopped = remote = remotePaused = false;
+        position = seconds; duration = 0; positionStamp = timestamp(); hasPosition = reference = true;
+        estimated = stopped = remote = remotePaused = false; playbackRate = 1; hasReportedPosition = false;
     }
     public void SetEstimatedPosition(double seconds) {
         if (!double.IsFinite(seconds) || seconds < 0) return;
-        position = seconds; positionStamp = timestamp(); hasPosition = estimated = true; stopped = reference = remote = remotePaused = false; duration = 0;
+        position = seconds; positionStamp = timestamp(); hasPosition = estimated = true;
+        stopped = reference = remote = remotePaused = false; duration = 0; playbackRate = 1; hasReportedPosition = false;
     }
     public void SetSignal(bool active) {
         if (signalKnown && signalActive == active) return;
@@ -144,7 +170,10 @@ public sealed class PlaybackClock
     }
     public void AudioActive() {
         long now = timestamp();
-        if (stopped) { position = duration = 0; hasPosition = hasAudio = stopped = reference = remote = remotePaused = false; }
+        if (stopped) {
+            position = duration = 0; hasPosition = hasAudio = stopped = reference = remote = remotePaused = hasReportedPosition = false;
+            playbackRate = 1;
+        }
         // Packet arrival can include silence, notifications or a song already in progress.
         // Wait for a real position or an explicit user alignment before advancing lyrics.
         else if (hasAudio && (now - audioStamp) / (double)frequency > .75) {
@@ -157,13 +186,16 @@ public sealed class PlaybackClock
         if (!hasPosition) return 0;
         if (stopped || remotePaused || (estimated && signalKnown && !signalActive)) return position;
         long until = remote ? now : !hasAudio ? positionStamp : Math.Min(now, audioStamp + (long)(frequency * .75));
-        double value = position + Math.Max(0, (until - positionStamp) / (double)frequency);
+        double value = position + Math.Max(0, (until - positionStamp) / (double)frequency) * playbackRate;
         return duration > 0 ? Math.Min(duration, value) : value;
     }
     public double Position => PositionAt(timestamp());
     public void Stop() {
         long now = timestamp(); position = PositionAt(now); positionStamp = now;
-        hasAudio = false; stopped = hasPosition;
+        hasAudio = false; stopped = hasPosition; hasReportedPosition = false; playbackRate = 1;
     }
-    public void Reset() { position = duration = 0; positionStamp = audioStamp = 0; hasPosition = hasAudio = stopped = estimated = reference = remote = remotePaused = signalKnown = signalActive = false; }
+    public void Reset() {
+        position = duration = lastReportedPosition = 0; positionStamp = audioStamp = lastReportedStamp = 0;
+        playbackRate = 1; hasPosition = hasAudio = stopped = estimated = reference = remote = remotePaused = signalKnown = signalActive = hasReportedPosition = false;
+    }
 }

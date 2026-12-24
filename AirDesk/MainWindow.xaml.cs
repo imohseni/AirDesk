@@ -363,7 +363,10 @@ public partial class MainWindow : Window
             }
             if (parts.Length == 3 && (parts[0] == "AIRDESK_CLOCK" || parts[0] == "AIRDESK_POSITION") &&
                 long.TryParse(parts[1], out var ms) && long.TryParse(parts[2], out var duration)) {
-                if (!dacpActive) lyricsClock.SetPosition(ms / 1000.0, duration / 1000.0);
+                if (!dacpActive) {
+                    if (parts[0] == "AIRDESK_CLOCK") lyricsClock.SetReportedPosition(ms / 1000.0, duration / 1000.0);
+                    else lyricsClock.SetPosition(ms / 1000.0, duration / 1000.0);
+                }
                 LogPlayback(parts[0] == "AIRDESK_POSITION"); return true;
             }
         } catch (FormatException) { return true; }

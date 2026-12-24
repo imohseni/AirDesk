@@ -102,7 +102,18 @@ liveClock.SetRemotePosition(25, 180, false); now += 3000;
 Check(liveClock.IsRemotePaused && liveClock.Position == 25, "Remote pause freezes song time despite packets");
 liveClock.SetRemotePosition(30, 180, true); now += 2000;
 Check(liveClock.IsRemote && Math.Abs(liveClock.Position - 32) < .001, "Remote playback advances from its reported position");
+liveClock.SetRemotePosition(33, 180, true); now += 500;
+Check(Math.Abs(liveClock.PlaybackRate - 1.25) < .001 && Math.Abs(liveClock.Position - 33.625) < .001,
+    "Remote clock follows measured playback rate between polls");
 liveClock.InvalidateRemotePosition(); Check(!liveClock.HasPosition, "Lost remote status invalidates stale time");
+long reportNow = 5000;
+var reportClock = new PlaybackClock(() => reportNow, 1000);
+reportClock.SetReportedPosition(10, 180); reportClock.AudioActive(); reportNow += 500;
+reportClock.SetReportedPosition(10.75, 180); reportClock.AudioActive(); reportNow += 250;
+Check(Math.Abs(reportClock.PlaybackRate - 1.25) < .001 && Math.Abs(reportClock.Position - 11.0625) < .001,
+    "AirPlay clock follows measured media rate between reports");
+reportClock.SetPosition(12, 180);
+Check(reportClock.PlaybackRate == 1, "Explicit position resets the playback rate after a seek");
 liveClock.SetEstimatedPosition(10); liveClock.AudioActive(); liveClock.SetSignal(true); now += 200;
 liveClock.SetSignal(false); double signalPause = liveClock.Position; now += 3000;
 Check(liveClock.IsSignalPaused && liveClock.Position == signalPause, "Silent audio pauses manual alignment");

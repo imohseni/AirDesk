@@ -1,4 +1,4 @@
-"""Collect the Windows media runtime and its imported DLLs for AirDesk."""
+"""Collect the Windows media runtime and its imported DLLs for PopCornAirplay."""
 import argparse
 import json
 import os
@@ -90,10 +90,10 @@ def main():
         if src.suffix.lower() in (".dll", ".exe"):
             queue.append(src)
     copy(args.engine.resolve(), Path("uxplay.exe"))
-    fingerprint_tool = args.engine.resolve().parent / "airdesk-fingerprint.exe"
+    fingerprint_tool = args.engine.resolve().parent / "popcornairplay-fingerprint.exe"
     if not fingerprint_tool.is_file():
         raise SystemExit(f"Missing fingerprint helper: {fingerprint_tool}")
-    copy(fingerprint_tool, Path("airdesk-fingerprint.exe"))
+    copy(fingerprint_tool, Path("popcornairplay-fingerprint.exe"))
     copy(scanner, Path("bin/gst-plugin-scanner.exe"))
     for name in PLUGINS:
         file = plugins / f"libgst{name}.dll"

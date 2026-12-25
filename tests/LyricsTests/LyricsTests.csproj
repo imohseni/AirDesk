@@ -1,14 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../AirDesk/AirPlayStage.cs" Link="AirPlayStage.cs" />
-    <Compile Include="../../AirDesk/ReceiverRecoveryPolicy.cs" Link="ReceiverRecoveryPolicy.cs" />
-    <Compile Include="../../AirDesk/LyricsCore.cs" Link="LyricsCore.cs" />
-    <Compile Include="../../AirDesk/LyricsService.cs" Link="LyricsService.cs" />
-    <Compile Include="../../AirDesk/LyricsMatching.cs" Link="LyricsMatching.cs" />
-    <Compile Include="../../AirDesk/LyricsSearch.cs" Link="LyricsSearch.cs" />
-    <Compile Include="../../AirDesk/FingerprintLibrary.cs" Link="FingerprintLibrary.cs" />
-    <Compile Include="../../AirDesk/MusicRecognition.cs" Link="MusicRecognition.cs" />
-    <Compile Include="../../AirDesk/DacpMonitor.cs" Link="DacpMonitor.cs" />
+    <Compile Include="../../PopCornAirplay/ProductIdentity.cs" Link="ProductIdentity.cs" />
+    <Compile Include="../../PopCornAirplay/AirPlayStage.cs" Link="AirPlayStage.cs" />
+    <Compile Include="../../PopCornAirplay/ReceiverRecoveryPolicy.cs" Link="ReceiverRecoveryPolicy.cs" />
+    <Compile Include="../../PopCornAirplay/ReceiverNetworkPolicy.cs" Link="ReceiverNetworkPolicy.cs" />
+    <Compile Include="../../PopCornAirplay/LyricsCore.cs" Link="LyricsCore.cs" />
+    <Compile Include="../../PopCornAirplay/LyricsService.cs" Link="LyricsService.cs" />
+    <Compile Include="../../PopCornAirplay/LyricsMatching.cs" Link="LyricsMatching.cs" />
+    <Compile Include="../../PopCornAirplay/LyricsSearch.cs" Link="LyricsSearch.cs" />
+    <Compile Include="../../PopCornAirplay/FingerprintLibrary.cs" Link="FingerprintLibrary.cs" />
+    <Compile Include="../../PopCornAirplay/MusicRecognition.cs" Link="MusicRecognition.cs" />
+    <Compile Include="../../PopCornAirplay/DacpMonitor.cs" Link="DacpMonitor.cs" />
   </ItemGroup>
 </Project>

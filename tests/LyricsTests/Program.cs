@@ -1,15 +1,36 @@
-using AirDesk;
+using PopCornAirplay;
 
 static void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); }
-Check(AirPlayStage.TryParse("AIRDESK_STAGE RECORD session 200", out var stage) &&
+Check(ProductIdentity.ReceiverName(null) == "PopCornAirplay" &&
+      ProductIdentity.ReceiverName(ProductIdentity.PreviousName) == "PopCornAirplay" &&
+      ProductIdentity.ReceiverName(ProductIdentity.PreviousName + "230") == "PopCornAirplay230" &&
+      ProductIdentity.ReceiverName("Living Room") == "Living Room", "Receiver default and custom names survive upgrades");
+var profileRoot = Directory.CreateTempSubdirectory("popcornairplay-profile-");
+try {
+    var previous = profileRoot.CreateSubdirectory(ProductIdentity.PreviousName);
+    File.WriteAllText(Path.Combine(previous.FullName, "settings.json"), "{}");
+    File.WriteAllText(Path.Combine(previous.CreateSubdirectory("lyrics-cache").FullName, "sample"), "ok");
+    ProductIdentity.MigrateProfile(profileRoot.FullName);
+    ProductIdentity.MigrateProfile(profileRoot.FullName);
+    var current = Path.Combine(profileRoot.FullName, ProductIdentity.Name);
+    Check(File.Exists(Path.Combine(current, "settings.json")) &&
+          File.ReadAllText(Path.Combine(current, "lyrics-cache", "sample")) == "ok", "Profile and cache migrate once");
+} finally { profileRoot.Delete(true); }
+Check(AirPlayStage.TryParse("POPCORNAIRPLAY_STAGE RECORD session 200", out var stage) &&
       stage.Method == "RECORD" && stage.Status == 200, "AirPlay negotiation stage parsed");
-Check(!AirPlayStage.TryParse("AIRDESK_STAGE RECORD session 999", out _) &&
-      !AirPlayStage.TryParse("AIRDESK_STAGE RECORD", out _), "Malformed AirPlay stages rejected");
+Check(!AirPlayStage.TryParse("POPCORNAIRPLAY_STAGE RECORD session 999", out _) &&
+      !AirPlayStage.TryParse("POPCORNAIRPLAY_STAGE RECORD", out _), "Malformed AirPlay stages rejected");
 Check(ReceiverRecoveryPolicy.DelayForAttempt(0) == TimeSpan.FromSeconds(2) &&
       ReceiverRecoveryPolicy.DelayForAttempt(1) == TimeSpan.FromSeconds(5) &&
       ReceiverRecoveryPolicy.DelayForAttempt(4) == TimeSpan.FromSeconds(30) &&
       ReceiverRecoveryPolicy.DelayForAttempt(20) == TimeSpan.FromSeconds(30),
       "Receiver recovery backoff grows and remains capped");
+var networkA = ReceiverNetworkPolicy.Snapshot(new[] { new NetworkAddressEntry("wifi", "192.168.1.20", 24, "192.168.1.1") });
+var networkASorted = ReceiverNetworkPolicy.Snapshot(new[] { new NetworkAddressEntry("wifi", "192.168.1.20", 24, "192.168.1.1") });
+var networkB = ReceiverNetworkPolicy.Snapshot(new[] { new NetworkAddressEntry("wifi", "10.0.0.20", 24, "10.0.0.1") });
+Check(networkA == networkASorted && !ReceiverNetworkPolicy.ShouldRestart(networkA, networkASorted, true) &&
+      ReceiverNetworkPolicy.ShouldRestart(networkA, networkB, true) && !ReceiverNetworkPolicy.ShouldRestart(networkA, networkB, false),
+    "Receiver restart is triggered only by a real active-network change");
 static byte[] Tag(string name, byte[] value) {
     byte[] result = new byte[8 + value.Length]; System.Text.Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
     System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(4), value.Length); value.CopyTo(result, 8); return result;
@@ -74,6 +95,12 @@ Check(lines[2].Text == "hello" && LrcParser.CurrentIndex(lines, 3.5) == 1 && Lrc
 var enhanced = LrcParser.Parse("[00:01.00]Hi <00:01.50>there<00:02.00>");
 Check(LrcParser.WordTiming(enhanced[0], 3).Count == 2 &&
       Math.Abs(LrcParser.WordTiming(enhanced[0], 3)[1].Seconds - 1.5) < .001, "Enhanced LRC word timing");
+var instrumental = LrcParser.Parse("[00:12.00]♪♫\n[00:20.00]♬");
+Check(instrumental.Count == 2 && instrumental[0].Text == "♪♫" && instrumental[1].Text == "♬" &&
+      LrcParser.IsMusicOnlyMarker(instrumental[0].Text) && LrcParser.IsMusicOnlyMarker("  𝄞 ♩  ") &&
+      !LrcParser.IsMusicOnlyMarker("♪ singing") && !LrcParser.IsMusicOnlyMarker(" ") &&
+      LrcParser.CurrentIndex(instrumental, 15) == 0 && LrcParser.CurrentIndex(instrumental, 20) == 1,
+    "Instrumental note markers survive LRC parsing and are distinguished from lyric text");
 Check(LrcParser.WordTiming(new LyricLine(2, "one two"), 4)[1].Seconds == 3, "Line-only word timing estimate");
 var estimated = LrcParser.Estimate("[Verse 1]\nFirst line\nSecond longer line\nThird line", 120);
 Check(estimated.Count == 3 && estimated[0].Seconds > 0 && estimated[1].Seconds > estimated[0].Seconds &&
@@ -137,7 +164,14 @@ var two = one with { Result = one.Result with { Plain = "different" } };
 Check(LyricsService.AutomaticMatch(new[] { one }, 266) == one &&
       LyricsService.AutomaticMatch(new[] { one, two }, 266) == null &&
       LyricsService.AutomaticMatch(new[] { one }, 310) == null, "Automatic selection rejects ambiguous or different edits");
-string temp = Path.Combine(Path.GetTempPath(), "airdesk-lyrics-test-" + Guid.NewGuid().ToString("N"));
+var fuzzyBest = new LyricsCandidate(new LyricsResult(new TrackInfo("Nothing Else Matters", "Metallica"),
+    "[00:01.00]best", "best"), 266, .94, false);
+var fuzzyBackup = new LyricsCandidate(new LyricsResult(new TrackInfo("Nothing Else Matters", "Metallica"),
+    "[00:01.00]backup", "backup"), 266, .72, false);
+Check(LyricsService.BestAvailableMatch(new[] { fuzzyBackup, fuzzyBest }, 266) == fuzzyBest &&
+      LyricsService.BestAvailableMatch(Array.Empty<LyricsCandidate>(), 266) == null,
+    "Best available lyrics apply without opening the alternatives panel");
+string temp = Path.Combine(Path.GetTempPath(), "popcornairplay-lyrics-test-" + Guid.NewGuid().ToString("N"));
 try {
     var service = new LyricsService(temp);
     await service.SaveResolvedAsync(noisy, one.Result, CancellationToken.None);
@@ -157,7 +191,7 @@ if (args.Length == 2) {
 if (args.Length == 3) {
     var entry = FingerprintLibrary.ParseIndex(File.ReadAllText(args[0]), "Artist - Test.wav", 1, 1);
     var live = File.ReadAllText(args[2]).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-    Check(entry != null && live.Length is 2 or 3 && live[0] == "AIRDESK_FINGERPRINT", "Live audio branch emitted a fingerprint");
+    Check(entry != null && live.Length is 2 or 3 && live[0] == "POPCORNAIRPLAY_FINGERPRINT", "Live audio branch emitted a fingerprint");
     var match = FingerprintLibrary.Match(new[] { entry! }, Convert.FromBase64String(live[1]));
     Check(match != null && match.Score >= .83 && match.Position > 12 && match.Position < 30, "Live fingerprint matched local reference");
     Console.WriteLine($"Live match score {match!.Score:F3}, position {match.Position:F2}s");

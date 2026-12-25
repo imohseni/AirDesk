@@ -24,7 +24,7 @@
 #include <gst/gst.h>
 #include <gst/app/gstappsrc.h>
 #ifdef _WIN32
-#include "airdesk_fingerprint.h"
+#include "popcornairplay_fingerprint.h"
 #endif
 #include "audio_renderer.h"
 #define SECOND_IN_NSECS 1000000000ULL
@@ -49,6 +49,7 @@ static gdouble volume_level = 1.0;
 typedef struct audio_renderer_s {
     GstElement *appsrc; 
     GstElement *pipeline;
+    GstElement *output;
     GstElement *volume;
     GstBus *bus;
     unsigned char ct;
@@ -60,25 +61,25 @@ typedef struct audio_renderer_s {
 static audio_renderer_t *renderer_type[NFORMATS];
 static audio_renderer_t *renderer = NULL;
 
-static gboolean airdesk_retry_audio_pipeline(gpointer data);
+static gboolean popcornairplay_retry_audio_pipeline(gpointer data);
 
-static void airdesk_schedule_audio_retry(audio_renderer_t *r) {
+static void popcornairplay_schedule_audio_retry(audio_renderer_t *r) {
     static const guint delays[] = { 1, 2, 4, 8, 16 };
     if (!r || r->recovery_source || !r->recovery_pending) return;
     gint attempt = g_atomic_int_get(&r->recovery_attempts);
     if (attempt >= (gint) G_N_ELEMENTS(delays)) {
         logger_log(logger, LOGGER_WARNING,
-                   "AirDesk audio: automatic restart limit reached; receiver remains available and will retry on the next audio setup");
+                   "PopCornAirplay audio: automatic restart limit reached; receiver remains available and will retry on the next audio setup");
         return;
     }
     g_atomic_int_set(&r->recovery_attempts, attempt + 1);
     guint delay = delays[attempt];
-    logger_log(logger, LOGGER_WARNING, "AirDesk audio: retrying the output pipeline in %u second(s), attempt %d of %u",
+    logger_log(logger, LOGGER_WARNING, "PopCornAirplay audio: retrying the output pipeline in %u second(s), attempt %d of %u",
                delay, attempt + 1, (guint) G_N_ELEMENTS(delays));
-    r->recovery_source = g_timeout_add_seconds(delay, airdesk_retry_audio_pipeline, r);
+    r->recovery_source = g_timeout_add_seconds(delay, popcornairplay_retry_audio_pipeline, r);
 }
 
-static gboolean airdesk_retry_audio_pipeline(gpointer data) {
+static gboolean popcornairplay_retry_audio_pipeline(gpointer data) {
     audio_renderer_t *r = (audio_renderer_t *) data;
     if (!r) return G_SOURCE_REMOVE;
     r->recovery_source = 0;
@@ -87,25 +88,25 @@ static gboolean airdesk_retry_audio_pipeline(gpointer data) {
     gst_bus_set_flushing(r->bus, FALSE);
     GstStateChangeReturn result = gst_element_set_state(r->pipeline, GST_STATE_PLAYING);
     if (result == GST_STATE_CHANGE_FAILURE) {
-        logger_log(logger, LOGGER_WARNING, "AirDesk audio: output pipeline could not restart yet");
+        logger_log(logger, LOGGER_WARNING, "PopCornAirplay audio: output pipeline could not restart yet");
         gst_bus_set_flushing(r->bus, TRUE);
         gst_element_set_state(r->pipeline, GST_STATE_NULL);
-        airdesk_schedule_audio_retry(r);
+        popcornairplay_schedule_audio_retry(r);
         return G_SOURCE_REMOVE;
     }
     r->recovery_pending = FALSE;
     gst_audio_pipeline_base_time = gst_element_get_base_time(r->appsrc);
-    logger_log(logger, LOGGER_INFO, "AirDesk audio: output pipeline restart requested");
+    logger_log(logger, LOGGER_INFO, "PopCornAirplay audio: output pipeline restart requested");
     return G_SOURCE_REMOVE;
 }
 
 #ifdef _WIN32
-static GstPadProbeReturn airdesk_decoded_audio_probe(GstPad *pad, GstPadProbeInfo *info, gpointer data) {
+static GstPadProbeReturn popcornairplay_decoded_audio_probe(GstPad *pad, GstPadProbeInfo *info, gpointer data) {
     audio_renderer_t *r = (audio_renderer_t *) data;
     if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) &&
         g_atomic_int_compare_and_exchange(&r->decoded_seen, 0, 1)) {
         g_atomic_int_set(&r->recovery_attempts, 0);
-        logger_log(logger, LOGGER_INFO, "AirDesk audio: first decoded PCM buffer reached the output pipeline");
+        logger_log(logger, LOGGER_INFO, "PopCornAirplay audio: first decoded PCM buffer reached the output pipeline");
     }
     return GST_PAD_PROBE_OK;
 }
@@ -208,10 +209,10 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
         switch (i) {
         case 0:    /* AAC-ELD */
         case 2:    /* AAC-LC */
-            if (aac) g_string_append(launch, "avdec_aac name=airdesk_decoder ! ");
+            if (aac) g_string_append(launch, "avdec_aac name=popcornairplay_decoder ! ");
             break;
         case 1:    /* ALAC */
-            if (alac) g_string_append(launch, "avdec_alac name=airdesk_decoder ! ");
+            if (alac) g_string_append(launch, "avdec_alac name=popcornairplay_decoder ! ");
             break;
         case 3:   /*PCM*/
             break;
@@ -219,8 +220,8 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
             break;
         }
 #ifdef _WIN32
-        gboolean analysis = g_getenv("AIRDESK_FINGERPRINT") != NULL || g_getenv("AIRDESK_VISUALIZER") != NULL;
-        if (analysis) g_string_append(launch, "tee name=airdesk_tee ! queue ! ");
+        gboolean analysis = g_getenv("POPCORNAIRPLAY_FINGERPRINT") != NULL || g_getenv("POPCORNAIRPLAY_VISUALIZER") != NULL;
+        if (analysis) g_string_append(launch, "tee name=popcornairplay_tee ! queue ! ");
 #endif
         g_string_append (launch, "audioconvert ! ");
         g_string_append (launch, "audioresample quality=10 ! ");    /* maximum resampling quality for 44.1kHz -> 48kHz audio */
@@ -229,7 +230,7 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
         if (!audio_rtp) {
             /* Normal path: local audio output */
             g_string_append (launch, "level ! ");
-            g_string_append (launch, audiosink);
+            g_string_append_printf(launch, "%s name=popcornairplay_audio_output", audiosink);
             switch(i) {
             case 1:  /*ALAC*/
                 if (*audio_sync) {
@@ -258,9 +259,9 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
             g_string_append (launch, artp_pipeline);
         }
 #ifdef _WIN32
-        if (analysis) g_string_append(launch, " airdesk_tee. ! queue leaky=downstream max-size-buffers=16 ! "
+        if (analysis) g_string_append(launch, " popcornairplay_tee. ! queue leaky=downstream max-size-buffers=16 ! "
             "audioconvert ! audioresample ! audio/x-raw,format=S16LE,rate=11025,channels=1,layout=interleaved ! "
-            "appsink name=airdesk_fingerprint sync=false max-buffers=8 drop=true");
+            "appsink name=popcornairplay_fingerprint sync=false max-buffers=8 drop=true");
 #endif
         renderer_type[i]->pipeline  = gst_parse_launch(launch->str, &error);
 	if (error) {
@@ -270,23 +271,24 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
 
         g_assert (renderer_type[i]->pipeline);
 #ifdef _WIN32
-        if (g_getenv("AIRDESK_AUDIO_DIAGNOSTICS")) {
-            GstElement *decoder = gst_bin_get_by_name(GST_BIN(renderer_type[i]->pipeline), "airdesk_decoder");
+        if (g_getenv("POPCORNAIRPLAY_AUDIO_DIAGNOSTICS")) {
+            GstElement *decoder = gst_bin_get_by_name(GST_BIN(renderer_type[i]->pipeline), "popcornairplay_decoder");
             if (decoder) {
                 GstPad *pad = gst_element_get_static_pad(decoder, "src");
                 if (pad) {
-                    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, airdesk_decoded_audio_probe, renderer_type[i], NULL);
+                    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, popcornairplay_decoded_audio_probe, renderer_type[i], NULL);
                     gst_object_unref(pad);
                 }
                 gst_object_unref(decoder);
             }
         }
-        if (analysis) airdesk_fingerprint_attach(renderer_type[i]->pipeline);
+        if (analysis) popcornairplay_fingerprint_attach(renderer_type[i]->pipeline);
 #endif
         gst_pipeline_use_clock(GST_PIPELINE_CAST(renderer_type[i]->pipeline), clock);
         renderer_type[i]->bus = gst_element_get_bus(renderer_type[i]->pipeline);
         renderer_type[i]->appsrc = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "audio_source");
         renderer_type[i]->volume = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "volume");
+        renderer_type[i]->output = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "popcornairplay_audio_output");
         if (renderer_type[i]->volume) {
             g_object_set(renderer_type[i]->volume, "volume", volume_level, NULL);
         }
@@ -390,7 +392,7 @@ void  audio_renderer_start(unsigned char *ct) {
         } else if (renderer->recovery_pending) {
             if (renderer->recovery_source) { g_source_remove(renderer->recovery_source); renderer->recovery_source = 0; }
             g_atomic_int_set(&renderer->recovery_attempts, 0);
-            airdesk_retry_audio_pipeline(renderer);
+            popcornairplay_retry_audio_pipeline(renderer);
         }
     } else if (id >= 0) {
         logger_log(logger, LOGGER_INFO, "start audio connection, format %s", format[id]);
@@ -469,6 +471,23 @@ void audio_renderer_render_buffer(unsigned char* data, int *data_len, unsigned s
     }
 }
 
+/* Compare an incoming packet's PTS with the position reported by the output sink.
+ * This includes changing queue and device latency, which packet arrival time cannot see. */
+bool audio_renderer_get_render_offset(uint64_t ntp_time, int64_t *offset_ns) {
+    if (!renderer || !renderer->output || !sync || !offset_ns ||
+        gst_audio_pipeline_base_time == GST_CLOCK_TIME_NONE || ntp_time < gst_audio_pipeline_base_time)
+        return false;
+
+    gint64 rendered_position = -1;
+    if (!gst_element_query_position(renderer->output, GST_FORMAT_TIME, &rendered_position) || rendered_position < 0)
+        return false;
+
+    uint64_t packet_position = ntp_time - gst_audio_pipeline_base_time;
+    if (packet_position > G_MAXINT64) return false;
+    *offset_ns = rendered_position - (int64_t) packet_position;
+    return true;
+}
+
 void audio_renderer_set_volume(double volume) {
     if (!renderer) {
        return;
@@ -494,6 +513,8 @@ void audio_renderer_destroy() {
         renderer_type[i]->bus = NULL;
         gst_object_unref (renderer_type[i]->volume);
         renderer_type[i]->volume = NULL;
+        if (renderer_type[i]->output) gst_object_unref (renderer_type[i]->output);
+        renderer_type[i]->output = NULL;
         gst_object_unref (renderer_type[i]->appsrc);
         renderer_type[i]->appsrc = NULL;
         gst_object_unref (renderer_type[i]->pipeline);
@@ -525,8 +546,8 @@ static gboolean gstreamer_audio_pipeline_bus_callback(GstBus *bus, GstMessage *m
         gst_bus_set_flushing(bus, TRUE);
         gst_element_set_state(failed->pipeline, GST_STATE_NULL);
         failed->recovery_pending = TRUE;
-        if (failed == renderer) airdesk_schedule_audio_retry(failed);
-        logger_log(logger, LOGGER_WARNING, "AirDesk audio: receiver stays available while the audio output recovers");
+        if (failed == renderer) popcornairplay_schedule_audio_retry(failed);
+        logger_log(logger, LOGGER_WARNING, "PopCornAirplay audio: receiver stays available while the audio output recovers");
 	break;
     }
     case GST_MESSAGE_EOS:

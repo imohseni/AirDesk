@@ -1,4 +1,4 @@
-#include "../vendor/UxPlay/renderers/airdesk_video_window.h"
+#include "../vendor/UxPlay/renderers/popcornairplay_video_window.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -6,7 +6,7 @@
 static int check_size(HWND window, int width, int height) {
     RECT client, outer;
     MONITORINFO monitor = {sizeof(MONITORINFO)};
-    airdesk_window_fit_portrait(window, width, height);
+    popcornairplay_window_fit_portrait(window, width, height);
     if (!GetClientRect(window, &client) || !GetWindowRect(window, &outer) ||
         !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) return 1;
     int w = client.right - client.left, h = client.bottom - client.top;
@@ -17,7 +17,7 @@ static int check_size(HWND window, int width, int height) {
 }
 
 int main(void) {
-    HWND window = CreateWindowExW(0, L"STATIC", L"AirDesk sizing test", WS_OVERLAPPEDWINDOW,
+    HWND window = CreateWindowExW(0, L"STATIC", L"PopCornAirplay sizing test", WS_OVERLAPPEDWINDOW,
         100, 100, 960, 560, NULL, NULL, GetModuleHandleW(NULL), NULL);
     if (!window) return 1;
     int failed = check_size(window, 1080, 1920) | check_size(window, 720, 1600);

@@ -83,9 +83,9 @@ int video_renderer_choose_codec_and_size (bool video_is_jpeg, bool video_is_h265
 unsigned int video_renderer_listen(void *loop, int id);
 bool video_renderer_eos_watch();
 void video_renderer_hls_set_volume(double volume);
-/* AirDesk local controls for directly rendered HLS video. */
-int airdesk_hls_state(void);
-void airdesk_hls_control(const char *command);
+/* PopCornAirplay local controls for directly rendered HLS video. */
+int popcornairplay_hls_state(void);
+void popcornairplay_hls_control(const char *command);
 void video_renderer_set_window_handle(uintptr_t handle);
 bool gstreamer_decoder_check(const char *decoder);
 #ifdef __cplusplus

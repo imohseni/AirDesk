@@ -363,11 +363,11 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
             if (raop->callbacks.export_dacp) {
                 raop->callbacks.export_dacp(raop->callbacks.cls, active_remote, dacp_id);
             }
-            if (raop->callbacks.airdesk_dacp_session) {
+            if (raop->callbacks.popcornairplay_dacp_session) {
                 char peer[64] = {0};
                 int n = utils_ipaddress_to_string(conn->remotelen, conn->remote, conn->zone_id, peer, sizeof(peer));
                 if (n > 0 && n < (int)sizeof(peer))
-                    raop->callbacks.airdesk_dacp_session(raop->callbacks.cls, peer, dacp_id, active_remote);
+                    raop->callbacks.popcornairplay_dacp_session(raop->callbacks.cls, peer, dacp_id, active_remote);
             }
         }
     }
@@ -420,14 +420,14 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
     }
 
     /* Fixed labels only. Never include request URLs, headers or payloads. */
-    if (getenv("AIRDESK_DIAGNOSTICS") && !hls_request) {
+    if (getenv("POPCORNAIRPLAY_DIAGNOSTICS") && !hls_request) {
         const char *label = NULL;
         if (!strcmp(method, "SETUP") || !strcmp(method, "RECORD") || !strcmp(method, "TEARDOWN"))
             label = method;
         else if (!strcmp(method, "POST") && !strcmp(url, "/play")) label = "POST /play";
         else if (!strcmp(method, "POST") && !strcmp(url, "/reverse")) label = "POST /reverse";
         if (label) {
-            printf("AIRDESK_REQUEST %s\n", label);
+            printf("POPCORNAIRPLAY_REQUEST %s\n", label);
             fflush(stdout);
         }
     }
@@ -529,7 +529,7 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
     const char *data = http_response_get_data(*response, &len);
     /* Only emit fixed labels. URLs, query strings, headers and bodies can
        contain media credentials or session tokens. */
-    if (getenv("AIRDESK_DIAGNOSTICS") && !hls_request && data && len > 0) {
+    if (getenv("POPCORNAIRPLAY_DIAGNOSTICS") && !hls_request && data && len > 0) {
         const char *route = NULL;
         const char *safe_method = NULL;
         if (!strcmp(method, "SETUP") || !strcmp(method, "RECORD") ||
@@ -554,7 +554,7 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
             size_t count = (size_t)len < sizeof(first_line) - 1 ? (size_t)len : sizeof(first_line) - 1;
             memcpy(first_line, data, count);
             if (sscanf(first_line, "%*s %d", &status) == 1 && status >= 100 && status < 600) {
-                printf("AIRDESK_STAGE %s %s %d\n", safe_method, route, status);
+                printf("POPCORNAIRPLAY_STAGE %s %s %d\n", safe_method, route, status);
                 fflush(stdout);
             }
         }

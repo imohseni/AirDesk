@@ -1,4 +1,4 @@
-"""Add the project source and runtime notices to a published AirDesk folder."""
+"""Add the project source and runtime notices to a published PopCornAirplay folder."""
 import argparse
 import json
 import os
@@ -16,7 +16,7 @@ def main():
     if source.exists():
         raise SystemExit(f"Source directory already exists: {source}")
     source.mkdir(parents=True)
-    for name in ("AirDesk", "scripts", "tests", "packaging"):
+    for name in ("PopCornAirplay", "scripts", "tests", "packaging"):
         shutil.copytree(root / name, source / name,
                         ignore=shutil.ignore_patterns("bin", "obj", "__pycache__"))
     shutil.copytree(root / "vendor/UxPlay", source / "vendor/UxPlay",
@@ -30,14 +30,14 @@ def main():
     shutil.copy2(root / "LICENSE", output / "LICENSE.txt")
     licenses = output / "licenses"
     licenses.mkdir(exist_ok=True)
-    config_file = output / "AirDesk.runtimeconfig.json"
+    config_file = output / "PopCornAirplay.runtimeconfig.json"
     if config_file.exists():
         config = json.loads(config_file.read_text(encoding="utf-8"))
         frameworks = config["runtimeOptions"]["includedFrameworks"]
     else:
         # Single-file publishes embed runtimeconfig. The build's dependency
         # manifest records the exact runtime packs included in the bundle.
-        deps_file = root / "AirDesk/obj/Release/net8.0-windows/win-x64/AirDesk.deps.json"
+        deps_file = root / "PopCornAirplay/obj/Release/net8.0-windows/win-x64/PopCornAirplay.deps.json"
         deps = json.loads(deps_file.read_text(encoding="utf-8"))
         frameworks = []
         for library in deps["libraries"]:

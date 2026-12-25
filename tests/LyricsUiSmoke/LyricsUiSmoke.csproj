@@ -6,5 +6,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../AirDesk/AirDesk.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../PopCornAirplay/PopCornAirplay.csproj" /></ItemGroup>
 </Project>

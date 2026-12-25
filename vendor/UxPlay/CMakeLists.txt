@@ -90,6 +90,12 @@ if  ( GST_MACOS )
 endif()
 
 add_executable( uxplay uxplay.cpp )
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../PopCornAirplay/Resources/PopCornAirplay.ico")
+  enable_language(RC)
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/receiver.rc"
+    "101 ICON \"${CMAKE_CURRENT_SOURCE_DIR}/../../PopCornAirplay/Resources/PopCornAirplay.ico\"\n")
+  target_sources(uxplay PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/receiver.rc")
+endif()
 target_link_libraries( uxplay renderers airplay )
 if (DBUS_FOUND)
       target_link_libraries( uxplay ${DBUS_LIBRARY})

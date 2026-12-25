@@ -25,8 +25,8 @@
 #include "video_renderer.h"
 #include <gst/video/videooverlay.h>
 
-#include "airdesk_orientation.h"
-#include "airdesk_video_window.h"
+#include "popcornairplay_orientation.h"
+#include "popcornairplay_video_window.h"
 
 static uintptr_t external_window_handle = 0;
 
@@ -76,7 +76,7 @@ static gboolean hls_seek_enabled = FALSE;
 static gboolean hls_playing = FALSE;
 static gboolean hls_buffer_empty = FALSE;
 static gboolean hls_buffer_full = FALSE;
-static gboolean airdesk_user_paused = FALSE;
+static gboolean popcornairplay_user_paused = FALSE;
 static gdouble hls_volume_level = 1.0; 
 static int type_264 = 0;
 static int type_265 = 0;
@@ -273,18 +273,18 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
                           bool initial_fullscreen, bool video_sync, bool h265_support, bool coverart_support, guint playbin_version, const char *uri) {
     GError *error = NULL;
 #ifdef _WIN32
-    if (g_getenv("AIRDESK_HOST_WINDOW")) {
-        if (!airdesk_window_start()) {
-            fprintf(stderr, "AirDesk could not create the video window.\n");
+    if (g_getenv("POPCORNAIRPLAY_HOST_WINDOW")) {
+        if (!popcornairplay_window_start()) {
+            fprintf(stderr, "PopCornAirplay could not create the video window.\n");
             exit(1);
         }
-        video_renderer_set_window_handle((uintptr_t)airdesk_video_hwnd);
+        video_renderer_set_window_handle((uintptr_t)popcornairplay_video_hwnd);
     }
 #endif
     GstCaps *caps = NULL;
     bool rtp = (bool) strlen(rtp_pipeline);
     hls_video = (uri != NULL);
-    airdesk_user_paused = FALSE;
+    popcornairplay_user_paused = FALSE;
     /* videosink choices that are auto */
     bool auto_videosink = (strstr(videosink, "autovideosink") || strstr(videosink, "fpsdisplaysink"));
 
@@ -409,10 +409,10 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
 #ifdef _WIN32
                 /* The D3D11 sink performs display scaling. */
                 if (!strcmp(videosink, "d3d11videosink"))
-                    g_string_append(launch, "identity name=airdesk_scale ! ");
+                    g_string_append(launch, "identity name=popcornairplay_scale ! ");
                 else
 #endif
-                    g_string_append(launch, "videoscale name=airdesk_scale ! ");
+                    g_string_append(launch, "videoscale name=popcornairplay_scale ! ");
                 if (jpeg_pipeline) {
                     g_string_append(launch, " imagefreeze allow-replace=TRUE ! textoverlay name=metadata_overlay ! ");
                 }
@@ -459,11 +459,11 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
             g_assert (renderer_type[i]->pipeline);
 #ifdef _WIN32
             if (!jpeg_pipeline && !rtp && !strcmp(videosink, "d3d11videosink")) {
-                if (airdesk_video_hwnd)
-                    airdesk_enable_orientation_callback(renderer_type[i]->pipeline, renderer_type[i]->codec,
-                                                        airdesk_window_orientation);
+                if (popcornairplay_video_hwnd)
+                    popcornairplay_enable_orientation_callback(renderer_type[i]->pipeline, renderer_type[i]->codec,
+                                                        popcornairplay_window_orientation);
                 else
-                    airdesk_enable_orientation(renderer_type[i]->pipeline, renderer_type[i]->codec);
+                    popcornairplay_enable_orientation(renderer_type[i]->pipeline, renderer_type[i]->codec);
             }
 #endif
             GstClock *clock = gst_system_clock_obtain();
@@ -532,7 +532,7 @@ void video_renderer_pause() {
     if (!renderer) {
         return;
     }
-    if (hls_video) airdesk_user_paused = TRUE;
+    if (hls_video) popcornairplay_user_paused = TRUE;
     GstStateChangeReturn ret = gst_element_set_state(renderer->pipeline, GST_STATE_PAUSED);
     logger_log(logger, LOGGER_DEBUG, "video renderer pause: %s", gst_element_state_change_return_get_name(ret));
 }
@@ -541,7 +541,7 @@ void video_renderer_resume() {
     if (!renderer) {
         return;
     }
-    if (hls_video) airdesk_user_paused = FALSE;
+    if (hls_video) popcornairplay_user_paused = FALSE;
     gst_element_set_state (renderer->pipeline, GST_STATE_PLAYING);
     GstState state;
     /* wait with timeout 100 msec for pipeline to change state from PAUSED to PLAYING */
@@ -558,7 +558,7 @@ void video_renderer_start() {
     const gchar *state_name = NULL;
     if (hls_video) {
 #ifdef _WIN32
-        if (airdesk_video_hwnd) airdesk_window_orientation(1, 0, 0);
+        if (popcornairplay_video_hwnd) popcornairplay_window_orientation(1, 0, 0);
 #endif
         g_object_set (G_OBJECT (renderer->pipeline), "uri", renderer->uri, NULL);
         gst_element_set_state (renderer->pipeline, GST_STATE_PAUSED);
@@ -730,7 +730,7 @@ void video_renderer_hls_ready() {
 
 void video_renderer_stop() {
 #ifdef _WIN32
-    if (airdesk_video_hwnd) airdesk_window_hide();
+    if (popcornairplay_video_hwnd) popcornairplay_window_hide();
 #endif
     if (renderer) {
         logger_log(logger, LOGGER_DEBUG,"video_renderer_stop");
@@ -960,7 +960,7 @@ static gboolean gstreamer_video_pipeline_bus_callback(GstBus *bus, GstMessage *m
                     gst_element_set_state (renderer->pipeline, GST_STATE_PAUSED);
                 } else {
                     hls_buffer_full = TRUE;
-                    if (!airdesk_user_paused)
+                    if (!popcornairplay_user_paused)
                         gst_element_set_state (renderer->pipeline, GST_STATE_PLAYING);
                 }
             }
@@ -995,12 +995,12 @@ static gboolean gstreamer_video_pipeline_bus_callback(GstBus *bus, GstMessage *m
             gst_bus_set_flushing(bus, TRUE);
             gst_element_set_state (renderer->pipeline, GST_STATE_READY);
             if (closed_window) {
-                g_print("AIRDESK_WINDOW_CLOSED\n");
+                g_print("POPCORNAIRPLAY_WINDOW_CLOSED\n");
                 fflush(stdout);
                 g_main_loop_quit((GMainLoop *) loop);
             } else {
                 logger_log(logger, LOGGER_WARNING,
-                           "AirDesk video: mirroring pipeline stopped; receiver remains available for another stream");
+                           "PopCornAirplay video: mirroring pipeline stopped; receiver remains available for another stream");
             }
         }
         break;
@@ -1231,22 +1231,22 @@ void video_renderer_set_start(float position) {
 
 /* Only direct HLS playback has a local, seekable media timeline. Mirroring
  * remains controlled by the sending device. Called on the GLib main thread. */
-int airdesk_hls_state(void) {
+int popcornairplay_hls_state(void) {
     if (!hls_video || !renderer || !renderer->pipeline || renderer->eos) return 0;
     GstState state = GST_STATE_NULL, pending = GST_STATE_VOID_PENDING;
     gst_element_get_state(renderer->pipeline, &state, &pending, 0);
     if (state < GST_STATE_PAUSED && pending < GST_STATE_PAUSED) return 0;
-    if (airdesk_user_paused) return 2;
+    if (popcornairplay_user_paused) return 2;
     if (state == GST_STATE_PAUSED && pending == GST_STATE_VOID_PENDING && hls_buffer_full) return 2;
     return state == GST_STATE_PLAYING ? 1 : 3;
 }
 
-void airdesk_hls_control(const char *command) {
-    int state = airdesk_hls_state();
+void popcornairplay_hls_control(const char *command) {
+    int state = popcornairplay_hls_state();
     if (!state || !command) return;
     if (!strcmp(command, "toggle")) {
-        airdesk_user_paused = state != 2;
-        gst_element_set_state(renderer->pipeline, airdesk_user_paused ? GST_STATE_PAUSED : GST_STATE_PLAYING);
+        popcornairplay_user_paused = state != 2;
+        gst_element_set_state(renderer->pipeline, popcornairplay_user_paused ? GST_STATE_PAUSED : GST_STATE_PLAYING);
         return;
     }
     int direction = !strcmp(command, "back") ? -1 : !strcmp(command, "forward") ? 1 : 0;
@@ -1279,7 +1279,7 @@ void video_renderer_seek(float position) {
                                               seek_position);
     if (result) {
         g_print("seek succeeded\n");
-        airdesk_user_paused = FALSE;
+        popcornairplay_user_paused = FALSE;
         gst_element_set_state (renderer->pipeline, GST_STATE_PLAYING);	
     } else {
         g_print("seek failed\n");

@@ -399,9 +399,9 @@ static THREAD_RETVAL
 raop_rtp_thread_udp(void *arg)
 {
     raop_rtp_t *raop_rtp = arg;
-    uint64_t airdesk_first_audio_packet = 0;
-    bool airdesk_arrival_sync = false;
-    bool airdesk_audio_delivered = false;
+    uint64_t popcornairplay_first_audio_packet = 0;
+    bool popcornairplay_arrival_sync = false;
+    bool popcornairplay_audio_delivered = false;
     unsigned char packet[RAOP_PACKET_LEN];
     unsigned int packetlen = 0;
     struct sockaddr_storage saddr = {0};
@@ -521,12 +521,12 @@ raop_rtp_thread_udp(void *arg)
                 uint64_t client_ntp_sync_prev = 0;
                 uint64_t rtp_sync_prev = 0;
                 if (!raop_rtp->initial_sync) {
-                    logger_log(raop_rtp->logger, LOGGER_INFO, "AirDesk audio: RTP clock sync received");
+                    logger_log(raop_rtp->logger, LOGGER_INFO, "PopCornAirplay audio: RTP clock sync received");
                     raop_rtp->initial_sync = true;
                 } else {
-                   if (airdesk_arrival_sync) {
-                       logger_log(raop_rtp->logger, LOGGER_INFO, "AirDesk audio: switched to sender RTP clock");
-                       airdesk_arrival_sync = false;
+                   if (popcornairplay_arrival_sync) {
+                       logger_log(raop_rtp->logger, LOGGER_INFO, "PopCornAirplay audio: switched to sender RTP clock");
+                       popcornairplay_arrival_sync = false;
                    }
                    client_ntp_sync_prev = raop_rtp->client_ntp_sync;
                    rtp_sync_prev = raop_rtp->rtp_sync;
@@ -637,22 +637,22 @@ raop_rtp_thread_udp(void *arg)
             if (raop_rtp->ct == 2 && packetlen == 44)  continue;   /* ignore the ALAC packets with format information only. */
 
 #ifdef _WIN32
-            if (raop_rtp->ct == 2 && getenv("AIRDESK_AUDIO_DIAGNOSTICS")) {
+            if (raop_rtp->ct == 2 && getenv("POPCORNAIRPLAY_AUDIO_DIAGNOSTICS")) {
                 uint64_t now = raop_ntp_get_local_time();
-                if (!airdesk_first_audio_packet) {
-                    airdesk_first_audio_packet = now;
-                    logger_log(raop_rtp->logger, LOGGER_INFO, "AirDesk audio: first ALAC UDP packet received");
+                if (!popcornairplay_first_audio_packet) {
+                    popcornairplay_first_audio_packet = now;
+                    logger_log(raop_rtp->logger, LOGGER_INFO, "PopCornAirplay audio: first ALAC UDP packet received");
                 }
                 /* Audio-only playback does not require a video clock. Start from
                  * packet arrival if the sender delays or omits its sync packet.
                  * A later sender sync replaces this temporary clock anchor. */
-                if (!raop_rtp->initial_sync && now - airdesk_first_audio_packet >= SEC / 2) {
+                if (!raop_rtp->initial_sync && now - popcornairplay_first_audio_packet >= SEC / 2) {
                     raop_rtp->rtp_sync = byteutils_get_int_be(packet, 4);
                     raop_rtp->client_ntp_sync = raop_ntp_convert_local_time(raop_rtp->ntp, now);
                     if (!raop_rtp->client_ntp_sync) raop_rtp->client_ntp_sync = now;
                     raop_rtp->initial_sync = true;
-                    airdesk_arrival_sync = true;
-                    logger_log(raop_rtp->logger, LOGGER_INFO, "AirDesk audio: starting ALAC with arrival clock while waiting for sender sync");
+                    popcornairplay_arrival_sync = true;
+                    logger_log(raop_rtp->logger, LOGGER_INFO, "PopCornAirplay audio: starting ALAC with arrival clock while waiting for sender sync");
                 }
             }
 #endif
@@ -674,9 +674,9 @@ raop_rtp_thread_udp(void *arg)
                         continue;
                     }
 #ifdef _WIN32
-                    if (!airdesk_audio_delivered && getenv("AIRDESK_AUDIO_DIAGNOSTICS")) {
-                        airdesk_audio_delivered = true;
-                        logger_log(raop_rtp->logger, LOGGER_INFO, "AirDesk audio: first compressed frame delivered to decoder");
+                    if (!popcornairplay_audio_delivered && getenv("POPCORNAIRPLAY_AUDIO_DIAGNOSTICS")) {
+                        popcornairplay_audio_delivered = true;
+                        logger_log(raop_rtp->logger, LOGGER_INFO, "PopCornAirplay audio: first compressed frame delivered to decoder");
                     }
 #endif
                     audio_decode_struct audio_data; 

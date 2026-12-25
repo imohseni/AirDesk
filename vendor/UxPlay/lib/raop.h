@@ -121,7 +121,7 @@ struct raop_callbacks_s {
     float  (*on_video_playlist_remove) (void *cls);
     void  (*get_custom_profile) (void *cls, const char **custom_profile);
     /* Session-scoped AirPlay remote information, delivered only to the host UI. */
-    void  (*airdesk_dacp_session) (void *cls, const char *peer, const char *id, const char *active_remote);
+    void  (*popcornairplay_dacp_session) (void *cls, const char *peer, const char *id, const char *active_remote);
 };
 
 typedef struct raop_callbacks_s raop_callbacks_t;

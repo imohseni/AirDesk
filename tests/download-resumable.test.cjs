@@ -7,8 +7,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 test('resumes a partial file after a truncated HTTP response', async () => {
-  const data = Buffer.from('AirDesk download recovery test payload');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'airdesk-test-'));
+  const data = Buffer.from('PopCornAirplay download recovery test payload');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'popcornairplay-test-'));
   const dest = path.join(dir, 'payload');
   fs.writeFileSync(dest, data.subarray(0, 5));
   const ranges = [];

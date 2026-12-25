@@ -1,0 +1,262 @@
+<Window x:Class="PopCornAirplay.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PopCornAirplay · TV mode" Icon="/PopCornAirplay;component/Resources/PopCornAirplay.ico"
+        Width="1360" Height="800" MinWidth="800" MinHeight="480"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" WindowState="Normal" ResizeMode="NoResize"
+        Background="#080E18" Closing="OnClosing" Loaded="OnLoaded" SizeChanged="OnResponsiveSizeChanged" PreviewKeyDown="OnPreviewKeyDown">
+  <Grid x:Name="RootShell" ClipToBounds="True" KeyboardNavigation.DirectionalNavigation="Contained">
+    <Grid.Background>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#0B1422" Offset="0"/><GradientStop Color="#10132A" Offset=".52"/><GradientStop Color="#07101A" Offset="1"/>
+      </LinearGradientBrush>
+    </Grid.Background>
+    <Ellipse Width="760" Height="560" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-330,-330,0,0" Fill="#102C6270" IsHitTestVisible="False"/>
+    <Ellipse Width="680" Height="680" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-300,-390" Fill="#15284B84" IsHitTestVisible="False"/>
+
+    <Grid x:Name="ResponsiveViewport" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+    <Grid x:Name="ShellFrame" Margin="44,24,44,20" HorizontalAlignment="Stretch">
+      <Grid.RowDefinitions><RowDefinition x:Name="HeaderRow" Height="82"/><RowDefinition Height="*"/><RowDefinition x:Name="FooterRow" Height="34"/></Grid.RowDefinitions>
+
+      <!-- TV-safe top rail -->
+      <Grid x:Name="TopRail" Grid.Row="0" Margin="0,0,0,18">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border x:Name="BrandMark" Width="58" Height="58" Margin="0,0,16,0">
+            <Image Source="/PopCornAirplay;component/Resources/PopCornAirplay.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="BrandTitle" Text="PopCornAirplay" FontSize="30" FontWeight="Bold"/>
+            <TextBlock x:Name="BrandTagline" Text="YOUR BIG SCREEN, CONNECTED" Style="{StaticResource Eyebrow}" Margin="1,1,0,0"/>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Button x:Name="HomeNavButton" Content="HOME" Style="{StaticResource NavButton}" Background="#173F48" BorderBrush="#48BFAF" Click="ShowHome"/>
+          <Button x:Name="SettingsNavButton" Content="SETTINGS" Style="{StaticResource NavButton}" Click="ShowSettings"/>
+          <Button x:Name="ActivityNavButton" Content="ACTIVITY" Style="{StaticResource NavButton}" Click="ShowActivity"/>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Border x:Name="StatusPill" Background="#121F2C" BorderBrush="#263E4B" BorderThickness="1" CornerRadius="22" Padding="18,12" Margin="0,0,12,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Ellipse x:Name="StatusDot" Width="11" Height="11" Fill="#8B9AAA" Margin="0,0,10,0"/>
+              <TextBlock x:Name="StatusText" Text="READY TO CONNECT" FontSize="14" FontWeight="SemiBold" Foreground="#D5E4EC" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <Button x:Name="CloseButton" Content="×" Width="54" Height="54" Padding="0" FontSize="30" ToolTip="Close PopCornAirplay · Alt+F4" Click="CloseApp" AutomationProperties.Name="Close PopCornAirplay"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Home dashboard -->
+      <Grid x:Name="HomePage" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="HomeCardsRow" Height="176"/></Grid.RowDefinitions>
+        <Border x:Name="HeroCard" Grid.Row="0" CornerRadius="34" BorderThickness="1" BorderBrush="#36505F" ClipToBounds="True" Margin="0,0,0,20">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+              <GradientStop Color="#172A3B" Offset="0"/><GradientStop Color="#1D263E" Offset=".48"/><GradientStop Color="#392B50" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <Grid>
+            <Ellipse Width="560" Height="460" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,130,0" Fill="#193D9AA3" IsHitTestVisible="False"/>
+            <Ellipse Width="350" Height="350" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-180,160,0" Fill="#214D6A9C" IsHitTestVisible="False"/>
+            <Grid x:Name="HeroContentGrid" Margin="54,40,44,40">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width=".95*"/></Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center" MaxWidth="590">
+                <Border x:Name="HeroBadge" Background="#204E5B" BorderBrush="#39717D" BorderThickness="1" CornerRadius="18" Padding="15,9" HorizontalAlignment="Left" Margin="0,0,0,20">
+                  <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="8" Height="8" Fill="#78E8D8" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="WIRELESS BIG SCREEN" FontSize="13" FontWeight="Bold" Foreground="#BDF8ED"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="HeroTitle" Text="Your phone.&#xA;Center stage." FontSize="54" LineHeight="61" FontWeight="Bold" Foreground="#F3F7FA" TextWrapping="Wrap"/>
+                <TextBlock x:Name="HeroDescription" Text="Bring movies, music and everything on your phone to the big screen." FontSize="20" LineHeight="29" Foreground="#B6C7D6" TextWrapping="Wrap" Margin="0,15,20,25"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Width="248" Height="76" Padding="20,10" Click="ToggleReceiver" AutomationProperties.Name="Start AirPlay receiver">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                      <Path x:Name="StartButtonIcon" Width="17" Height="20" Fill="#082127" Data="M 2,1 L 16,10 L 2,19 Z" Margin="0,0,11,0" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="StartButtonLabel" Text="START AIRPLAY" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="ConnectAndroidButton" Style="{StaticResource SecondaryButton}" Width="226" Height="76" Padding="16,9" Margin="14,0,0,0" Click="ConnectAndroid" AutomationProperties.Name="Connect an Android phone with Wireless Display">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                      <Path Width="27" Height="26" Margin="0,0,10,0" Stroke="#F1F6FA" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                            Data="M 3,3 L 24,3 L 24,19 L 3,19 Z M 8,24 L 19,24 M 13.5,19 L 13.5,24 M 18,9 L 21,12 L 18,15" VerticalAlignment="Center"/>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="CONNECT ANDROID" FontSize="14" FontWeight="Bold"/>
+                        <TextBlock x:Name="AndroidButtonCaption" Text="Miracast · Smart View" FontSize="12" Foreground="#ABC1D0" Margin="0,2,0,0"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Abstract TV and phone artwork, built from vector shapes for crisp scaling -->
+              <Viewbox x:Name="HeroArtViewport" Grid.Column="1" Width="535" Height="370" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Grid x:Name="HeroIllustration" HorizontalAlignment="Center" VerticalAlignment="Center" Width="535" Height="370">
+                <Ellipse Width="330" Height="330" Fill="#2254D0C2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Ellipse Width="480" Height="310" Stroke="#326CE2D6" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Ellipse Width="530" Height="355" Stroke="#1D9CB8C7" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Border Width="438" Height="265" CornerRadius="26" Background="#0D121E" BorderBrush="#668093A4" BorderThickness="5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="-20,0,0,24">
+                  <Grid ClipToBounds="True">
+                    <Border CornerRadius="20">
+                      <Border.Background><LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                        <GradientStop Color="#F06A51" Offset="0"/><GradientStop Color="#B83E83" Offset=".42"/><GradientStop Color="#4C60AA" Offset="1"/>
+                      </LinearGradientBrush></Border.Background>
+                    </Border>
+                    <Ellipse Width="250" Height="250" Fill="#52FFD9A1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-55,-130,0,0"/>
+                    <Path Fill="#4F18344B" Data="M 0,210 C 95,150 170,265 255,184 C 330,112 380,168 438,98 L 438,265 L 0,265 Z" Stretch="Fill"/>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Opacity=".94">
+                      <Border Width="68" Height="53" BorderBrush="#EAF4F6" BorderThickness="2" CornerRadius="12" HorizontalAlignment="Center">
+                        <Path Fill="#EAF4F6" Data="M 34,13 L 48,39 L 20,39 Z" Margin="18,10"/>
+                      </Border>
+                      <TextBlock Text="MIRRORING" FontSize="13" FontWeight="Bold" Foreground="#EEF7FB" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                    </StackPanel>
+                    <Border Background="#7530394F" CornerRadius="13" Padding="12,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18">
+                      <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#83F0D8" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="AIRPLAY READY" FontSize="11" FontWeight="Bold" Foreground="White"/></StackPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Border Width="110" Height="210" CornerRadius="23" Background="#0B131F" BorderBrush="#9AA8B7" BorderThickness="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,40,16,0" RenderTransformOrigin=".5,.5">
+                  <Border.RenderTransform><RotateTransform Angle="8"/></Border.RenderTransform>
+                  <Grid Margin="5">
+                    <Border CornerRadius="17">
+                      <Border.Background><LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                        <GradientStop Color="#E5785B" Offset="0"/><GradientStop Color="#8C5CAA" Offset=".55"/><GradientStop Color="#4B84BB" Offset="1"/>
+                      </LinearGradientBrush></Border.Background>
+                    </Border>
+                    <Border Width="35" Height="5" CornerRadius="3" Background="#7311212D" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                      <TextBlock Text="◉" FontSize="26" Foreground="#E5F8F5" HorizontalAlignment="Center"/>
+                      <TextBlock Text="PHONE" FontSize="10" FontWeight="Bold" Foreground="#F4F7FA" HorizontalAlignment="Center" Margin="0,7,0,0"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <Border x:Name="HeroQualityBadge" Background="#F01C2A3A" BorderBrush="#456072" BorderThickness="1" CornerRadius="13" Padding="14,9" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,26,0,0">
+                  <TextBlock Text="4K  ·  60 FPS" FontSize="12" FontWeight="Bold" Foreground="#DDFBF4"/>
+                </Border>
+                <Border Background="#E71A2635" BorderBrush="#416277" BorderThickness="1" CornerRadius="13" Padding="14,9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,16">
+                  <TextBlock Text="PHONE → TV" FontSize="12" FontWeight="Bold" Foreground="#E7F4FA"/>
+                </Border>
+              </Grid>
+              </Viewbox>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <Grid x:Name="HomeCardsGrid" Grid.Row="1">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
+          <Button x:Name="LyricsCardButton" Grid.Column="0" Style="{StaticResource DashboardCardButton}" Click="OpenLyrics" Margin="0,0,12,0">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border Width="54" Height="54" CornerRadius="18" Background="#234A56" VerticalAlignment="Center"><Path Width="29" Height="28" Stroke="#8AEEE0" StrokeThickness="2.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 13,5 L 24,2 L 24,19 M 13,5 L 13,21 M 13,21 C 13,25 5,27 5,23 C 5,20 9,19 13,19 M 24,19 C 24,23 16,25 16,21 C 16,18 20,17 24,17" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0"><TextBlock Text="LYRICS PLAY" Style="{StaticResource Eyebrow}"/><TextBlock x:Name="LyricsCardTitle" Text="Music, in sync" FontSize="19" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock x:Name="LyricsCardDetail" Text="Artwork · live lyrics" FontSize="13" Foreground="#A8BAC9" Margin="0,3,0,0"/></StackPanel>
+              <TextBlock Grid.Column="1" Text="›" FontSize="32" Foreground="#80E8DA" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            </Grid>
+          </Button>
+          <Border x:Name="NowPlayingCard" Grid.Column="1" Style="{StaticResource DashboardCard}" Margin="0,0,12,0">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+              <TextBlock Text="NOW PLAYING" Style="{StaticResource Eyebrow}"/>
+              <StackPanel Grid.Row="1" VerticalAlignment="Center"><TextBlock x:Name="PlayerStatus" Text="Ready for direct video playback" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="PlayerHint" Text="Space to pause  ·  ← / → to seek" FontSize="12" Foreground="#9EB4C5" Margin="0,5,0,0"/></StackPanel>
+            </Grid>
+          </Border>
+          <Border x:Name="RemoteControlCard" Grid.Column="2" Style="{StaticResource DashboardCard}" Margin="0,0,12,0">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+              <TextBlock Text="REMOTE CONTROL" Style="{StaticResource Eyebrow}"/>
+              <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                <Button x:Name="BackButton" Width="70" Height="58" Padding="6" IsEnabled="False" Click="SeekBackward" ToolTip="Back ten seconds" AutomationProperties.Name="Seek back ten seconds">
+                  <Button.Content><Grid Width="28" Height="28"><Path Data="M 20,6 A 10,10 0 1 0 22,16 M 20,6 L 20,12 L 14,12" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/><TextBlock Text="10" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0"/></Grid></Button.Content>
+                </Button>
+                <Button x:Name="PlayButton" Width="70" Height="58" Padding="6" IsEnabled="False" Margin="9,0" Click="TogglePlayback" ToolTip="Play or pause" AutomationProperties.Name="Play or pause">
+                  <Path x:Name="MainPlayIcon" Width="18" Height="20" Fill="White" Data="M 2,1 L 16,10 L 2,19 Z"/>
+                </Button>
+                <Button x:Name="ForwardButton" Width="70" Height="58" Padding="6" IsEnabled="False" Click="SeekForward" ToolTip="Forward ten seconds" AutomationProperties.Name="Seek forward ten seconds">
+                  <Button.Content><Grid Width="28" Height="28"><Path Data="M 8,6 A 10,10 0 1 1 6,16 M 8,6 L 8,12 L 14,12" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/><TextBlock Text="10" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0"/></Grid></Button.Content>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Button x:Name="SettingsCardButton" Grid.Column="3" Style="{StaticResource DashboardCardButton}" Click="ShowSettings">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border Width="54" Height="54" CornerRadius="18" Background="#2B3451" VerticalAlignment="Center"><Path Width="26" Height="26" Stroke="#C6B9FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 5,6 L 21,6 M 5,13 L 21,13 M 5,20 L 21,20 M 10,3 L 10,9 M 16,10 L 16,16 M 8,17 L 8,23" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0"><TextBlock Text="SETTINGS" Style="{StaticResource Eyebrow}"/><TextBlock Text="Make it yours" FontSize="19" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock x:Name="SettingsCardDetail" Text="Quality · audio · PIN" FontSize="13" Foreground="#A8BAC9" Margin="0,3,0,0"/></StackPanel>
+              <TextBlock Grid.Column="1" Text="›" FontSize="32" Foreground="#BFB4FF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            </Grid>
+          </Button>
+        </Grid>
+      </Grid>
+
+      <!-- Settings screen -->
+      <Grid x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel x:Name="SettingsHeading" Margin="0,0,0,18"><TextBlock x:Name="SettingsTitle" Text="Make it yours" FontSize="42" FontWeight="Bold"/><TextBlock x:Name="SettingsSubtitle" Text="Set up the room once. PopCornAirplay keeps your choices on this PC." FontSize="18" Foreground="#AFC1D0" Margin="0,7,0,0"/></StackPanel>
+        <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" SizeChanged="OnResponsiveSizeChanged" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+        <Grid x:Name="SettingsCards" HorizontalAlignment="Stretch">
+          <Grid.RowDefinitions><RowDefinition x:Name="SettingsMainRow" Height="*"/><RowDefinition x:Name="SettingsGapRow" Height="18"/><RowDefinition x:Name="SettingsConnectionsRow" Height="Auto"/></Grid.RowDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition x:Name="SettingsPrimaryColumn" Width="1.08*"/><ColumnDefinition x:Name="SettingsColumnGap" Width="22"/><ColumnDefinition x:Name="SettingsSecondaryColumn" Width=".92*"/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource SurfaceCard}" Padding="30">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <StackPanel><TextBlock Text="RECEIVER" Style="{StaticResource Eyebrow}"/><TextBlock x:Name="ReceiverSettingsTitle" Text="AirPlay settings" FontSize="28" FontWeight="SemiBold" Margin="0,6,0,0"/></StackPanel>
+              <Grid Grid.Row="1" Margin="0,24,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Text="Receiver name" Style="{StaticResource FieldLabel}"/><TextBox x:Name="NameBox" MaxLength="50" Text="PopCornAirplay" Margin="0,9,0,0"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="Playback quality" Style="{StaticResource FieldLabel}"/><ComboBox x:Name="QualityBox" SelectedIndex="0" Margin="0,9,0,0">
+                  <ComboBoxItem><TextBlock Text="4K / up to 60 fps"/></ComboBoxItem><ComboBoxItem><TextBlock Text="1080p / up to 60 fps"/></ComboBoxItem><ComboBoxItem><TextBlock Text="1080p / up to 30 fps"/></ComboBoxItem>
+                </ComboBox></StackPanel>
+              </Grid>
+              <StackPanel Grid.Row="2" Margin="0,20,0,0"><TextBlock Text="Audio output" Style="{StaticResource FieldLabel}"/><ComboBox x:Name="AudioOutputBox" SelectedIndex="0" Margin="0,9,0,0">
+                <ComboBoxItem><TextBlock Text="Windows Audio (WASAPI)"/></ComboBoxItem><ComboBoxItem><TextBlock Text="DirectSound"/></ComboBoxItem><ComboBoxItem><TextBlock Text="Automatic"/></ComboBoxItem>
+              </ComboBox></StackPanel>
+              <StackPanel Grid.Row="3" Margin="0,25,0,0"><CheckBox x:Name="PinCheck" Content="Ask for a PIN when a phone connects" IsChecked="True"/><CheckBox x:Name="AutoFullscreenCheck" Content="Fill the screen when a phone turns landscape" IsChecked="True" Margin="0,13,0,0"/></StackPanel>
+              <TextBlock Grid.Row="4" Text="AirPlay video uses the selected quality when the sender supports it. The sender and local network determine the actual picture quality." FontSize="15" Foreground="#98ACBD" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="0,16,0,0"/>
+              <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,22,0,0"><Button x:Name="SetupButton" Content="SET UP ENGINE" Style="{StaticResource SecondaryButton}" Click="SetupEngine"/></StackPanel>
+            </Grid>
+          </Border>
+
+          <Grid x:Name="ConnectionsColumn" Grid.Column="2" Grid.RowSpan="3"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="18"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Style="{StaticResource SurfaceCard}" Padding="30">
+              <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <StackPanel><TextBlock Text="PHONE CONNECTIONS" Style="{StaticResource Eyebrow}"/><TextBlock x:Name="ConnectionsTitle" Text="Pick up where you left off" FontSize="27" FontWeight="SemiBold" Margin="0,6,0,0"/></StackPanel>
+                <StackPanel Grid.Row="1" VerticalAlignment="Top" Margin="0,24,0,0">
+                  <Border Background="#162D39" CornerRadius="20" Padding="22" Margin="0,17,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border Width="46" Height="46" CornerRadius="15" Background="#245263"><Path Width="18" Height="25" Stroke="#9CECE0" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 4,2 L 14,2 L 14,23 L 4,23 Z M 7,5 L 11,5 M 8,20 L 10,20" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center"><TextBlock Text="iPhone &amp; iPad" FontSize="19" FontWeight="SemiBold"/><TextBlock Text="{Binding ElementName=NameBox, Path=Text, StringFormat=Control Center → Screen Mirroring → {0}}" FontSize="14" Foreground="#AFC2D1" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel></Grid></Border>
+                  <Border Background="#211D38" CornerRadius="20" Padding="22" Margin="0,13,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border Width="46" Height="46" CornerRadius="15" Background="#38335A"><Path Width="24" Height="24" Stroke="#D2C7FF" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 3,4 L 21,4 L 21,15 L 3,15 Z M 7,20 L 17,20 M 12,15 L 12,20 M 8,9 C 10,7 14,7 16,9" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center"><TextBlock Text="Android phones" FontSize="19" FontWeight="SemiBold"/><TextBlock Text="Open Cast, Smart View or Wireless display" FontSize="14" Foreground="#C2BBD8" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel></Grid></Border>
+                  <Button x:Name="ConnectAndroidButtonSettings" Content="OPEN WIRELESS DISPLAY" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,18,0,0" Click="ConnectAndroid"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Grid.Row="2" Background="#11212B" BorderBrush="#294451" BorderThickness="1" CornerRadius="22" Padding="22,17">
+              <StackPanel>
+                <TextBlock Text="TV TIP" Style="{StaticResource Eyebrow}"/>
+                <TextBlock Text="PopCornAirplay: ← / → and Enter to navigate · F11 for fullscreen · Esc to return." FontSize="14" Foreground="#B5C7D4" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                <TextBlock Text="Wireless Display fullscreen: press Win+Shift+Enter. If keys go to the phone, move the pointer to the top edge and click Restore." FontSize="14" Foreground="#B5C7D4" TextWrapping="Wrap" Margin="0,5,0,0"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- Activity screen -->
+      <Grid x:Name="ActivityPage" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid x:Name="ActivityHeading" Margin="0,0,0,18"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel><TextBlock x:Name="ActivityTitle" Text="Behind the scenes" FontSize="42" FontWeight="Bold"/><TextBlock x:Name="ActivitySubtitle" Text="Connection, playback and recovery details." FontSize="18" Foreground="#AFC1D0" Margin="0,7,0,0"/></StackPanel>
+          <Button x:Name="ClearActivityButton" Grid.Column="1" Content="CLEAR ACTIVITY" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" Click="ClearLog"/>
+        </Grid>
+        <Border Grid.Row="1" Style="{StaticResource SurfaceCard}" Padding="24">
+          <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Ellipse Width="9" Height="9" Fill="#66DFCE" Margin="0,0,10,0" VerticalAlignment="Center"/><TextBlock Text="LIVE ACTIVITY" Style="{StaticResource Eyebrow}" VerticalAlignment="Center"/><TextBlock Text="  ·  Local receiver events" FontSize="14" Foreground="#859AAA" VerticalAlignment="Center"/></StackPanel>
+            <TextBox Grid.Row="1" x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="15" Padding="18" Background="#09121C" BorderBrush="#263B4A"/>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- Lyrics Play is hosted inside this window and follows the same page navigation. -->
+      <ContentControl x:Name="LyricsHost" Grid.Row="1" Visibility="Collapsed"/>
+
+      <Grid x:Name="MainFooter" Grid.Row="2" VerticalAlignment="Bottom">
+        <TextBlock Text="PopCornAirplay  ·  WIRELESS HOME CINEMA" Style="{StaticResource Eyebrow}" VerticalAlignment="Center"/>
+        <TextBlock Text="← →  NAVIGATE     ENTER  SELECT     F11  FULLSCREEN     ESC  BACK" FontSize="12" FontWeight="SemiBold" Foreground="#7F94A6" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+      </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

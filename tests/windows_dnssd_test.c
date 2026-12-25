@@ -20,7 +20,7 @@ int main(void) {
     wcscat(host, L".local");
     PCWSTR keys[] = {L"test"}, values[] = {L"1"};
     PDNS_SERVICE_INSTANCE instance = DnsServiceConstructInstance(
-        L"AirDesk Probe._airdesk-test._tcp.local", host, NULL, NULL, 12345, 0, 0, 1, keys, values);
+        L"PopCornAirplay Probe._popcornairplay-test._tcp.local", host, NULL, NULL, 12345, 0, 0, 1, keys, values);
     if (!instance) return 2;
     completed = CreateEventW(NULL, TRUE, FALSE, NULL);
     DNS_SERVICE_REGISTER_REQUEST request = {0};

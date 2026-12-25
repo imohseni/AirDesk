@@ -18,8 +18,8 @@ foreach ($locale in @('unset', 'malformed')) {
     $start.EnvironmentVariables['GST_PLUGIN_SCANNER_1_0'] = Join-Path $media 'bin/gst-plugin-scanner.exe'
     $start.EnvironmentVariables['GIO_EXTRA_MODULES'] = Join-Path $media 'lib/gio/modules'
     $start.EnvironmentVariables['SSL_CERT_FILE'] = Join-Path $media 'etc/ssl/certs/ca-bundle.crt'
-    $start.EnvironmentVariables['AIRDESK_PLAYER_CONTROL'] = '1'
-    $start.Arguments = '-n AirDeskRegression -nh -pin -h265 -fps 60 -hls -vs d3d11videosink -d'
+    $start.EnvironmentVariables['POPCORNAIRPLAY_PLAYER_CONTROL'] = '1'
+    $start.Arguments = '-n PopCornAirplayRegression -nh -pin -h265 -fps 60 -hls -vs d3d11videosink -d'
     $process = [System.Diagnostics.Process]::Start($start)
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()

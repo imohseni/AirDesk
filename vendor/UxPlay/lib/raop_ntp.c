@@ -593,8 +593,8 @@ raop_ntp_thread(void *arg) {
 
     bool duplicate_ntp_packet = false;
     bool bogus_ntp_packet = false;
-    bool airdesk_timing_received = false, airdesk_timing_timeout = false;
-    int airdesk_timing_misses = 0;
+    bool popcornairplay_timing_received = false, popcornairplay_timing_timeout = false;
+    int popcornairplay_timing_misses = 0;
 
     raop_ntp->data_index = 0;
 
@@ -643,18 +643,18 @@ raop_ntp_thread(void *arg) {
                                                          NULL, NULL, &recv_time_kernel, &recv_time_clock);
             uint64_t localtime = raop_ntp_get_local_time();
 
-            if (getenv("AIRDESK_DIAGNOSTICS") && raop_ntp->timing_rport) {
+            if (getenv("POPCORNAIRPLAY_DIAGNOSTICS") && raop_ntp->timing_rport) {
                 if (response_len < 32) {
-                    if (++airdesk_timing_misses >= 3 && !airdesk_timing_timeout) {
-                        airdesk_timing_timeout = true;
-                        logger_log(raop_ntp->logger, LOGGER_INFO, "AirDesk timing: no UDP reply after three attempts");
+                    if (++popcornairplay_timing_misses >= 3 && !popcornairplay_timing_timeout) {
+                        popcornairplay_timing_timeout = true;
+                        logger_log(raop_ntp->logger, LOGGER_INFO, "PopCornAirplay timing: no UDP reply after three attempts");
                     }
                 } else {
-                    if (!airdesk_timing_received || airdesk_timing_timeout)
-                        logger_log(raop_ntp->logger, LOGGER_INFO, "AirDesk timing: UDP reply received");
-                    airdesk_timing_received = true;
-                    airdesk_timing_timeout = false;
-                    airdesk_timing_misses = 0;
+                    if (!popcornairplay_timing_received || popcornairplay_timing_timeout)
+                        logger_log(raop_ntp->logger, LOGGER_INFO, "PopCornAirplay timing: UDP reply received");
+                    popcornairplay_timing_received = true;
+                    popcornairplay_timing_timeout = false;
+                    popcornairplay_timing_misses = 0;
                 }
             }
 

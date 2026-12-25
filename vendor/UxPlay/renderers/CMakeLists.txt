@@ -53,13 +53,13 @@ add_library( renderers
 
 if(WIN32)
   pkg_check_modules(CHROMA REQUIRED libchromaprint)
-  target_sources(renderers PRIVATE airdesk_fingerprint.c)
+  target_sources(renderers PRIVATE popcornairplay_fingerprint.c)
   target_include_directories(renderers PRIVATE ${CHROMA_INCLUDE_DIRS})
   target_link_libraries(renderers PUBLIC ${CHROMA_LINK_LIBRARIES})
-  add_executable(airdesk-fingerprint airdesk_fingerprint_tool.c)
-  target_include_directories(airdesk-fingerprint PRIVATE ${GST_INCLUDE_DIRS} ${CHROMA_INCLUDE_DIRS})
-  target_link_libraries(airdesk-fingerprint PRIVATE ${GST_LINK_LIBRARIES} ${CHROMA_LINK_LIBRARIES})
-  target_link_options(airdesk-fingerprint PRIVATE -municode)
+  add_executable(popcornairplay-fingerprint popcornairplay_fingerprint_tool.c)
+  target_include_directories(popcornairplay-fingerprint PRIVATE ${GST_INCLUDE_DIRS} ${CHROMA_INCLUDE_DIRS})
+  target_link_libraries(popcornairplay-fingerprint PRIVATE ${GST_LINK_LIBRARIES} ${CHROMA_LINK_LIBRARIES})
+  target_link_options(popcornairplay-fingerprint PRIVATE -municode)
 endif()
 
 target_link_libraries ( renderers PUBLIC airplay )

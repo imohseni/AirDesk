@@ -2,7 +2,7 @@
 
 ## Project
 
-AirDesk is a Windows x64 WPF application in C# with a modified native UxPlay receiver in `vendor/UxPlay`. Read [ARCHITECTURE.md](ARCHITECTURE.md) and [DEVELOPMENT.md](DEVELOPMENT.md) before changing integration boundaries.
+PopCornAirplay is a Windows x64 WPF application in C# with a modified native UxPlay receiver in `vendor/UxPlay`. Read [ARCHITECTURE.md](ARCHITECTURE.md) and [DEVELOPMENT.md](DEVELOPMENT.md) before changing integration boundaries.
 
 ## Working on changes
 
@@ -16,6 +16,6 @@ AirDesk is a Windows x64 WPF application in C# with a modified native UxPlay rec
 
 ## Verification
 
-Run `dotnet run --project tests/LyricsTests -c Release` and `dotnet build AirDesk/AirDesk.csproj -c Release` for managed changes. Use `tests/LyricsUiSmoke` on an interactive Windows desktop for UI changes. For native changes, rebuild with `setup-engine.ps1` or the existing MSYS2 build and run the relevant tests. See DEVELOPMENT.md for packaging and limitations.
+Run `dotnet run --project tests/LyricsTests -c Release` and `dotnet build PopCornAirplay/PopCornAirplay.csproj -c Release` for managed changes. Use `tests/LyricsUiSmoke` on an interactive Windows desktop for UI changes. For native changes, rebuild with `setup-engine.ps1` or the existing MSYS2 build and run the relevant tests. See DEVELOPMENT.md for packaging and limitations.
 
 Report commands actually run and any remaining device-dependent checks.

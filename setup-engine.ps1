@@ -33,7 +33,7 @@ $source = Join-Path $PSScriptRoot 'vendor\UxPlay'
 if (!(Test-Path -LiteralPath (Join-Path $source 'CMakeLists.txt'))) { throw 'UxPlay source missing.' }
 $env:MSYSTEM = 'UCRT64'
 $env:CHERE_INVOKING = '1'
-$env:AIRDESK_SOURCE = $source
+$env:POPCORNAIRPLAY_SOURCE = $source
 & $bash --login -c 'pacman -Syu --noconfirm'
 if ($LASTEXITCODE -ne 0) {
     # Core updates can require a fresh MSYS2 shell.
@@ -47,6 +47,7 @@ if ($LASTEXITCODE -ne 0) { throw 'MSYS2 package installation or UxPlay build fai
 $engine = Join-Path $PSScriptRoot 'engine\current'
 New-Item -ItemType Directory -Force -Path $engine | Out-Null
 Copy-Item -LiteralPath (Join-Path $source 'build\uxplay.exe') -Destination $engine -Force
-Copy-Item -LiteralPath (Join-Path $source 'build\renderers\airdesk-fingerprint.exe') -Destination $engine -Force
+Copy-Item -LiteralPath (Join-Path $source 'build\renderers\popcornairplay-fingerprint.exe') -Destination $engine -Force
+if ($MsysRoot -eq (Join-Path $tools 'msys64')) { $MsysRoot = '..\..\.tools\msys64' }
 Set-Content -LiteralPath (Join-Path $engine 'runtime.txt') -Value $MsysRoot -Encoding UTF8
-Write-Host 'Build complete. Start AirDesk and select Start receiver.'
+Write-Host 'Build complete. Start PopCornAirplay and select Start receiver.'

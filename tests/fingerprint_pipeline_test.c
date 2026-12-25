@@ -1,5 +1,5 @@
 #include <gst/gst.h>
-#include "../vendor/UxPlay/renderers/airdesk_fingerprint.h"
+#include "../vendor/UxPlay/renderers/popcornairplay_fingerprint.h"
 
 /* Test the live branch without starting an AirPlay receiver. */
 int main(int argc, char **argv) {
@@ -9,11 +9,11 @@ int main(int argc, char **argv) {
     GstElement *pipeline = gst_parse_launch("filesrc name=source ! wavparse ! tee name=t ! queue ! fakesink sync=true "
         "t. ! queue leaky=downstream max-size-buffers=16 ! audioconvert ! audioresample ! "
         "audio/x-raw,format=S16LE,rate=11025,channels=1,layout=interleaved ! "
-        "appsink name=airdesk_fingerprint sync=false max-buffers=8 drop=true", &error);
+        "appsink name=popcornairplay_fingerprint sync=false max-buffers=8 drop=true", &error);
     if (!pipeline || error) { if (error) g_printerr("%s\n", error->message); return 3; }
     GstElement *source = gst_bin_get_by_name(GST_BIN(pipeline), "source");
     g_object_set(source, "location", argv[1], NULL); gst_object_unref(source);
-    airdesk_fingerprint_attach(pipeline);
+    popcornairplay_fingerprint_attach(pipeline);
     GstBus *bus = gst_element_get_bus(pipeline); gst_element_set_state(pipeline, GST_STATE_PLAYING);
     GstMessage *message = gst_bus_timed_pop_filtered(bus, 60 * GST_SECOND, GST_MESSAGE_ERROR | GST_MESSAGE_EOS);
     int ok = message && GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS;

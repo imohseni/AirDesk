@@ -37,6 +37,7 @@
 #include <cstdio>
 #include <stdarg.h>
 #include <math.h>
+#include <cmath>
 #include <inttypes.h>
 
 #ifdef _WIN32  /*modifications for Windows compilation */
@@ -99,7 +100,7 @@
 #endif
 
 static const char *appname = DEFAULT_NAME;
-static std::string server_name = appname;
+static std::string server_name = "PopCornAirplay";
 static bool server_name_is_utf8 = false;
 static dnssd_t *dnssd = NULL;
 static raop_t *raop = NULL;
@@ -149,7 +150,7 @@ static bool fullscreen = false;
 static bool render_coverart = false;
 static std::string coverart_filename = "";
 static std::string metadata_filename = "";
-static bool do_append_hostname = true;
+static bool do_append_hostname = false;
 static bool use_random_hw_addr = false;
 static unsigned short display[5] = {0};
 static unsigned short tcp[3] = {0};
@@ -211,21 +212,36 @@ static std::string artist;
 static std::string track_title;
 static std::string track_album;
 static std::string coverart_artist;
-/* Structured events for the optional AirDesk lyrics window. */
-static bool airdesk_lyrics_events() { return g_getenv("AIRDESK_LYRICS_EVENTS") != NULL; }
-static std::string airdesk_b64(const std::string &value) {
+/* Structured events for the optional PopCornAirplay lyrics window. */
+static bool popcornairplay_lyrics_events() { return g_getenv("POPCORNAIRPLAY_LYRICS_EVENTS") != NULL; }
+static std::string popcornairplay_b64(const std::string &value) {
     if (value.empty()) return "-";
     gchar *encoded = g_base64_encode((const guchar *)value.data(), value.size());
     std::string result = encoded ? encoded : "-";
     g_free(encoded);
     return result;
 }
-static void airdesk_clock(uint32_t start, uint32_t current, uint32_t end, const char *event) {
-    if (!airdesk_lyrics_events()) return;
+static void popcornairplay_clock(uint32_t start, uint32_t current, uint32_t end, const char *event) {
+    if (!popcornairplay_lyrics_events()) return;
     uint32_t duration = end - start, position = current - start;
     if (!duration || duration > 44100u * 21600u || position > duration) return;
-    printf("AIRDESK_%s %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT "\n", event,
+    printf("POPCORNAIRPLAY_%s %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT "\n", event,
            (guint64)position * 1000 / 44100, (guint64)duration * 1000 / 44100);
+    fflush(stdout);
+}
+static void popcornairplay_rendered_clock(uint32_t start, uint32_t current, uint32_t end, uint64_t ntp_time) {
+    if (!popcornairplay_lyrics_events()) return;
+    uint32_t duration = end - start, position = current - start;
+    if (!duration || duration > 44100u * 21600u || position > duration) return;
+
+    int64_t render_offset_ns = 0;
+    if (!audio_renderer_get_render_offset(ntp_time, &render_offset_ns)) return;
+    double rendered_seconds = (double)position / 44100.0 + (double)render_offset_ns / 1000000000.0;
+    double duration_seconds = (double)duration / 44100.0;
+    if (!std::isfinite(rendered_seconds)) return;
+    rendered_seconds = std::max(0.0, std::min(rendered_seconds, duration_seconds));
+    printf("POPCORNAIRPLAY_RENDERED_POSITION %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT "\n",
+           (guint64)(rendered_seconds * 1000.0), (guint64)duration * 1000 / 44100);
     fflush(stdout);
 }
 static std::string ble_filename = "";
@@ -772,8 +788,8 @@ static gboolean sighup_callback(gpointer loop) {
 #endif
 
 static void display_progress(uint32_t start, uint32_t curr, uint32_t end) {
-    /* AirDesk displays structured progress with its own rate-limited log. */
-    if (airdesk_lyrics_events()) return;
+    /* PopCornAirplay displays structured progress with its own rate-limited log. */
+    if (popcornairplay_lyrics_events()) return;
     if (curr < start || curr > end) {
         return;
     }
@@ -842,9 +858,9 @@ static gboolean dnssd_socket_callback(BONJOUR_SOURCE, GIOCondition condition, gp
 #define MAX_VIDEO_RENDERERS 3
 #define MAX_AUDIO_RENDERERS 2
 #ifdef _WIN32
-/* A local pipe connects the AirDesk UI to this process. Only fixed commands
+/* A local pipe connects the PopCornAirplay UI to this process. Only fixed commands
  * are accepted. Keyboard shortcuts also work when the video window has focus. */
-static gboolean airdesk_player_tick(gpointer data) {
+static gboolean popcornairplay_player_tick(gpointer data) {
     int *last_state = (int *) data;
     static std::string input;
     static bool previous[4] = {false, false, false, false};
@@ -857,7 +873,7 @@ static gboolean airdesk_player_tick(gpointer data) {
                 char c = buffer[i];
                 if (c == '\n') {
                     if (input == "toggle" || input == "back" || input == "forward")
-                        airdesk_hls_control(input.c_str());
+                        popcornairplay_hls_control(input.c_str());
                     input.clear();
                 } else if (c != '\r') {
                     if (input.size() < 32) input.push_back(c);
@@ -866,7 +882,7 @@ static gboolean airdesk_player_tick(gpointer data) {
             }
         }
     }
-    int state = airdesk_hls_state();
+    int state = popcornairplay_hls_state();
     DWORD foreground_pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &foreground_pid);
     bool focused = foreground_pid == GetCurrentProcessId();
@@ -877,13 +893,13 @@ static gboolean airdesk_player_tick(gpointer data) {
     const char *commands[] = {"toggle", "back", "forward", "toggle"};
     for (int i = 0; i < 4; ++i) {
         bool down = focused && state && (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
-        if (state && focused && !modifiers && down && !previous[i]) airdesk_hls_control(commands[i]);
+        if (state && focused && !modifiers && down && !previous[i]) popcornairplay_hls_control(commands[i]);
         previous[i] = down;
     }
-    state = airdesk_hls_state();
+    state = popcornairplay_hls_state();
     if (state != *last_state) {
         *last_state = state;
-        g_print("AIRDESK_PLAYER %d\n", state);
+        g_print("POPCORNAIRPLAY_PLAYER %d\n", state);
         fflush(stdout);
     }
     return G_SOURCE_CONTINUE;
@@ -942,10 +958,10 @@ static void main_loop()  {
     guint feedback_watch_id = g_timeout_add_seconds(1, (GSourceFunc) feedback_callback, (gpointer) loop);
     guint reset_watch_id = g_timeout_add(100, (GSourceFunc) reset_callback, (gpointer) loop);
 #ifdef _WIN32
-    int airdesk_last_state = 0;
-    guint airdesk_player_id = 0;
-    if (getenv("AIRDESK_PLAYER_CONTROL"))
-        airdesk_player_id = g_timeout_add(40, airdesk_player_tick, &airdesk_last_state);
+    int popcornairplay_last_state = 0;
+    guint popcornairplay_player_id = 0;
+    if (getenv("POPCORNAIRPLAY_PLAYER_CONTROL"))
+        popcornairplay_player_id = g_timeout_add(40, popcornairplay_player_tick, &popcornairplay_last_state);
 #endif
 
 #ifdef EXTERNAL_DNS_SD
@@ -994,9 +1010,9 @@ static void main_loop()  {
 
 #ifdef _WIN32
     gmainloop = NULL;
-    if (airdesk_player_id) g_source_remove(airdesk_player_id);
-    if (airdesk_last_state) {
-        g_print("AIRDESK_PLAYER 0\n");
+    if (popcornairplay_player_id) g_source_remove(popcornairplay_player_id);
+    if (popcornairplay_last_state) {
+        g_print("POPCORNAIRPLAY_PLAYER 0\n");
         fflush(stdout);
     }
 #else
@@ -2792,8 +2808,8 @@ extern "C" int video_set_codec_and_size(void *cls, video_codec_t codec, unsigned
 }
 
 extern "C" void display_pin(void *cls, char *pin) {
-    // AirDesk displays engine output in its activity log.
-    LOGI("AirDesk PIN: %s", pin);
+    // PopCornAirplay displays engine output in its activity log.
+    LOGI("PopCornAirplay PIN: %s", pin);
     int margin = 10;
     int spacing = 3;
     char *image = create_pin_display(pin, margin, spacing);
@@ -2832,13 +2848,13 @@ extern "C" void export_dacp(void *cls, const char *active_remote, const char *da
     }
 }
 
-static void airdesk_dacp_session(void *cls, const char *peer, const char *id, const char *remote) {
-    if (!airdesk_lyrics_events() || !peer || !id || !remote) return;
+static void popcornairplay_dacp_session(void *cls, const char *peer, const char *id, const char *remote) {
+    if (!popcornairplay_lyrics_events() || !peer || !id || !remote) return;
     size_t n = strlen(id), m = strlen(remote);
     if (n == 0 || n > 32 || m == 0 || m > 16) return;
     for (size_t i = 0; i < n; ++i) if (!g_ascii_isxdigit(id[i])) return;
     for (size_t i = 0; i < m; ++i) if (!g_ascii_isdigit(remote[i])) return;
-    printf("AIRDESK_DACP %s %s %s\n", peer, id, remote);
+    printf("POPCORNAIRPLAY_DACP %s %s %s\n", peer, id, remote);
     fflush(stdout);
 }
 
@@ -2853,7 +2869,7 @@ extern "C" void conn_destroy (void *cls) {
     open_connections--;
     LOGD("Open connections: %i", open_connections);
     if (open_connections == 0) {
-        if (airdesk_lyrics_events()) { printf("AIRDESK_TRACK_END\n"); fflush(stdout); }
+        if (popcornairplay_lyrics_events()) { printf("POPCORNAIRPLAY_TRACK_END\n"); fflush(stdout); }
         rtptime_start = rtptime_end = rtptime = rtptime_prev = 0;
         remote_clock_offset = 0;
         if (use_audio) {
@@ -2918,16 +2934,17 @@ extern "C" void report_client_request(void *cls, char *deviceid, char * model, c
 }
 
 extern "C" void audio_process (void *cls, raop_ntp_t *ntp, audio_decode_struct *data) {
-    if (airdesk_lyrics_events()) {
+    static gint64 last_rendered_tick = 0;
+    gint64 now = g_get_monotonic_time();
+    if (popcornairplay_lyrics_events()) {
         static gint64 last_tick = 0;
-        gint64 now = g_get_monotonic_time();
         if (now - last_tick >= 500000) {
             last_tick = now;
             /* ALAC and AAC-ELD both use the 44.1 kHz RTP clock. Only emit
              * positions inside an explicitly received progress range. */
             if ((data->ct == 2 || data->ct == 8) && rtptime_end != rtptime_start)
-                airdesk_clock(rtptime_start, data->rtp_time, rtptime_end, "CLOCK");
-            printf("AIRDESK_AUDIO_ACTIVE\n");
+                popcornairplay_clock(rtptime_start, data->rtp_time, rtptime_end, "CLOCK");
+            printf("POPCORNAIRPLAY_AUDIO_ACTIVE\n");
             fflush(stdout);
         }
     }
@@ -2962,6 +2979,11 @@ extern "C" void audio_process (void *cls, raop_ntp_t *ntp, audio_decode_struct *
             break;
         }
         audio_renderer_render_buffer(data->data, &(data->data_len), &(data->seqnum), &(data->ntp_time_remote));
+        if (popcornairplay_lyrics_events() && now - last_rendered_tick >= 500000 &&
+            (data->ct == 2 || data->ct == 8) && rtptime_end != rtptime_start) {
+            last_rendered_tick = now;
+            popcornairplay_rendered_clock(rtptime_start, data->rtp_time, rtptime_end, data->ntp_time_remote);
+        }
     }
 }
 
@@ -3116,12 +3138,12 @@ extern "C" void audio_get_format (void *cls, unsigned char *ct, unsigned short *
 }
 
 extern "C" void audio_set_coverart(void *cls, const void *buffer, int buflen) {
-    if (airdesk_lyrics_events() && buffer && buflen > 8 && buflen <= 4 * 1024 * 1024) {
+    if (popcornairplay_lyrics_events() && buffer && buflen > 8 && buflen <= 4 * 1024 * 1024) {
         const guchar *bytes = (const guchar *)buffer;
         if ((bytes[0] == 0xff && bytes[1] == 0xd8) ||
             (bytes[0] == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G')) {
             gchar *encoded = g_base64_encode(bytes, buflen);
-            if (encoded) { printf("AIRDESK_ART %s\n", encoded); fflush(stdout); g_free(encoded); }
+            if (encoded) { printf("POPCORNAIRPLAY_ART %s\n", encoded); fflush(stdout); g_free(encoded); }
         }
     }
     if (buffer && coverart_filename.length()) {
@@ -3145,7 +3167,7 @@ extern "C" void audio_set_progress(void *cls, uint32_t *start, uint32_t *curr, u
     rtptime_start = *start;
     rtptime = *curr;
     rtptime_end = *end;
-    airdesk_clock(*start, *curr, *end, "POSITION");
+    popcornairplay_clock(*start, *curr, *end, "POSITION");
     display_progress(rtptime_start, rtptime, rtptime_end);
 }
 
@@ -3187,7 +3209,7 @@ extern "C" void audio_set_metadata(void *cls, const void *buffer, int buflen) {
                   dmap_tag, datalen, buflen);
             return;
         }
-        if (airdesk_lyrics_events() && datalen > 0 && datalen <= 1024 &&
+        if (popcornairplay_lyrics_events() && datalen > 0 && datalen <= 1024 &&
             g_utf8_validate((const gchar *)metadata, datalen, NULL)) {
             std::string value((const char *)metadata, datalen);
             if (!strcmp(dmap_tag, "minm")) lyrics_title = value;
@@ -3200,9 +3222,9 @@ extern "C" void audio_set_metadata(void *cls, const void *buffer, int buflen) {
         buflen -= datalen;
     }
     if (!lyrics_title.empty()) {
-        printf("AIRDESK_TRACK %s %s %s %s\n", airdesk_b64(lyrics_title).c_str(),
-               airdesk_b64(lyrics_artist).c_str(), airdesk_b64(lyrics_album).c_str(),
-               airdesk_b64(lyrics_genre).c_str());
+        printf("POPCORNAIRPLAY_TRACK %s %s %s %s\n", popcornairplay_b64(lyrics_title).c_str(),
+               popcornairplay_b64(lyrics_artist).c_str(), popcornairplay_b64(lyrics_album).c_str(),
+               popcornairplay_b64(lyrics_genre).c_str());
         fflush(stdout);
     }
     LOGI("%s", metadata_text.c_str());
@@ -3385,7 +3407,7 @@ static int start_raop_server (unsigned short display[5], unsigned short tcp[3], 
     raop_cbs.check_register = check_register;
     raop_cbs.passwd = passwd;
     raop_cbs.export_dacp = export_dacp;
-    if (airdesk_lyrics_events()) raop_cbs.airdesk_dacp_session = airdesk_dacp_session;
+    if (popcornairplay_lyrics_events()) raop_cbs.popcornairplay_dacp_session = popcornairplay_dacp_session;
     raop_cbs.video_reset = video_reset;
     raop_cbs.video_set_codec_and_size = video_set_codec_and_size;
     raop_cbs.get_custom_profile = get_custom_profile;

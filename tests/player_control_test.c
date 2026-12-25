@@ -1,4 +1,4 @@
-/* Exercise the actual AirDesk HLS controls against a local GStreamer pipeline. */
+/* Exercise the actual PopCornAirplay HLS controls against a local GStreamer pipeline. */
 #include <assert.h>
 #include "../vendor/UxPlay/renderers/video_renderer.c"
 
@@ -15,22 +15,22 @@ int main(int argc, char **argv) {
     gst_element_set_state(pipeline, GST_STATE_PLAYING);
     GstState state;
     gst_element_get_state(pipeline, &state, NULL, GST_SECOND);
-    assert(airdesk_hls_state() == 1);
-    airdesk_hls_control("toggle");
+    assert(popcornairplay_hls_state() == 1);
+    popcornairplay_hls_control("toggle");
     gst_element_get_state(pipeline, &state, NULL, GST_SECOND);
-    assert(state == GST_STATE_PAUSED && airdesk_hls_state() == 2);
+    assert(state == GST_STATE_PAUSED && popcornairplay_hls_state() == 2);
     gint64 before = 0, after = 0;
     assert(gst_element_query_position(pipeline, GST_FORMAT_TIME, &before));
-    airdesk_hls_control("forward");
+    popcornairplay_hls_control("forward");
     gst_element_get_state(pipeline, &state, NULL, GST_SECOND);
     assert(gst_element_query_position(pipeline, GST_FORMAT_TIME, &after));
     assert(after > before + 5 * GST_SECOND);
-    airdesk_hls_control("toggle");
+    popcornairplay_hls_control("toggle");
     gst_element_get_state(pipeline, &state, NULL, GST_SECOND);
-    assert(state == GST_STATE_PLAYING && airdesk_hls_state() == 1);
+    assert(state == GST_STATE_PLAYING && popcornairplay_hls_state() == 1);
     hls_video = false;
-    assert(airdesk_hls_state() == 0);
-    airdesk_hls_control("toggle");
+    assert(popcornairplay_hls_state() == 0);
+    popcornairplay_hls_control("toggle");
     gst_element_get_state(pipeline, &state, NULL, GST_SECOND);
     assert(state == GST_STATE_PLAYING);
     gst_element_set_state(pipeline, GST_STATE_NULL);
